@@ -33,6 +33,7 @@ struct GuessPhotoTakersView: View {
         }
         .navigationTitle("Guess the Photo Takers")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: runID) {
             guard let userID = appSession.userID else { return }
             await viewModel.run(userId: userID)
