@@ -1,12 +1,601 @@
 rules_version = '2';
 
-// Sprint 3 demo rules: any signed-in user (including the playground's
-// anonymous sign-in) can read and write. Fine for test data only.
-// Replace with per-collection rules before real users (Sprint 4+).
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users/{uid}
+//   Public fields: display_name (string, <=50), username (lowercase 3-20,
+//   letters/numbers/underscores), profile_photo (optional string <=500),
+//   phone_hash (optional string <=64), notification_preferences (fixed map),
+//   created_at (timestamp). Email is stored in Firebase Auth, not Firestore.
+//
+// Collection: usernames/{lowercaseUsername}
+//   user_id (string, UID length <=128).
+//
+// Collection: users/{uid}/friends/{friendId}
+//   user_id, friend_id (strings <=128), friendship_status ("friends"/"removed"),
+//   created_at (timestamp).
+//
+// Collection: friends/{friendDocument}
+//   user_id1, user_id2 (strings <=128). This top-level shape is used by the app.
+//
+// Collection: membership/{membershipId}
+//   user_id, group_id (strings <=128), role ("owner"/"member"),
+//   membership_status ("active"/"left"/"pending"), joined_at (optional timestamp).
+//
+// Collection: friend_requests/{senderId}_{recipientId}
+//   sender_id, recipient_id, request_status ("pending"/"accepted"/"declined"),
+//   created_at, responded_at (optional timestamp).
+//
+// Collection: groups/{groupId}
+//   App shape: name, description, mode, created_at, reveal_at, join_code.
+//   Sprint 3 shape: group_name, description, mode, creator_id, member_ids,
+//   invite_code, created_at, event_end_at, photo_count, optional icon/cover fields.
+//
+// Collection: groups/{groupId}/members/{uid}
+//   group_id, user_id, membership_status ("active"/"left"),
+//   joined_at (timestamp), left_at (optional timestamp).
+//
+// Collection: groups/{groupId}/quests/{questId}
+//   prompt, checkable, order, starts_at, ends_at, source ("bank"/"gemini").
+//
+// Collection: groups/{groupId}/photos/{photoId}
+//   photo_asset, group_id, photographer_id, captured_at,
+//   quest_id/quest_prompt/quest_check optional.
+//
+// Collection: groups/{groupId}/photos/{photoId}/comments/{commentId}
+//   author_id, author_name, text, created_at.
+//
+// Collection: groups/{groupId}/game_sessions/{sessionId}
+//   group_id, host_id, participant_ids, ready_ids, game_status,
+//   rounds, current_round, created_at, optional started_at/finished_at.
+//
+// Collection: groups/{groupId}/game_sessions/{sessionId}/guesses/{round}_{uid}
+//   game_session_id, user_id, round, photo_id, selected_user_id,
+//   is_correct, answered_at.
+//
+// Collection: group_invitations/{groupId}_{recipientId}
+//   group_id, group_name, inviter_id, inviter_name, recipient_id,
+//   invite_status ("pending"/"accepted"/"declined"), created_at.
+//
+// Collection: invite_codes/{code}
+//   group_id, created_at.
+//
+// Collection: quest_bank/{questId}
+//   prompt, modes, checkable.
+//
+// ===============================================================
+// Helper Functions
+// ===============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function validString(field, minLen, maxLen) {
+      return field in request.resource.data &&
+             request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    function validOptionalString(field, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function validOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             request.resource.data[field] is timestamp;
+    }
+
+    function isValidNotificationPreferences(data) {
+      return data.keys().hasOnly([
+               'quest_notifications_enabled',
+               'group_invite_notifications_enabled',
+               'photos_available_notifications_enabled'
+             ]) &&
+             data.quest_notifications_enabled is bool &&
+             data.group_invite_notifications_enabled is bool &&
+             data.photos_available_notifications_enabled is bool;
+    }
+
+    function isValidUser() {
+      return
+        request.resource.data.keys().hasOnly([
+          'display_name', 'username', 'profile_photo', 'phone_hash',
+          'notification_preferences', 'created_at'
+        ]) &&
+        validString('display_name', 1, 50) &&
+        validString('username', 3, 20) &&
+        request.resource.data.username.matches('^[a-z][a-z0-9_]{2,19}$') &&
+        request.resource.data.notification_preferences is map &&
+        isValidNotificationPreferences(request.resource.data.notification_preferences) &&
+        request.resource.data.created_at is timestamp &&
+        validOptionalString('profile_photo', 500) &&
+        validOptionalString('phone_hash', 64);
+    }
+
+    function isValidUsernameClaim() {
+      return request.resource.data.keys().hasOnly(['user_id']) &&
+             request.resource.data.user_id is string &&
+             request.resource.data.user_id.size() >= 1 &&
+             request.resource.data.user_id.size() <= 128 &&
+             request.resource.data.user_id == request.auth.uid;
+    }
+
+    function isValidFriendship() {
+      return request.resource.data.keys().hasOnly([
+               'user_id', 'friend_id', 'friendship_status', 'created_at'
+             ]) &&
+             request.resource.data.user_id is string &&
+             request.resource.data.user_id.size() <= 128 &&
+             request.resource.data.friend_id is string &&
+             request.resource.data.friend_id.size() <= 128 &&
+             request.resource.data.friendship_status in ['friends', 'removed'] &&
+             request.resource.data.created_at is timestamp;
+    }
+
+    function isValidTopLevelFriend() {
+      return request.resource.data.keys().hasOnly(['user_id1', 'user_id2']) &&
+             request.resource.data.user_id1 is string &&
+             request.resource.data.user_id1.size() <= 128 &&
+             request.resource.data.user_id2 is string &&
+             request.resource.data.user_id2.size() <= 128 &&
+             (request.resource.data.user_id1 == request.auth.uid ||
+              request.resource.data.user_id2 == request.auth.uid);
+    }
+
+    function isValidMembership() {
+      return request.resource.data.keys().hasOnly([
+               'user_id', 'group_id', 'role', 'membership_status', 'joined_at'
+             ]) &&
+             request.resource.data.user_id is string &&
+             request.resource.data.user_id.size() <= 128 &&
+             request.resource.data.group_id is string &&
+             request.resource.data.group_id.size() <= 128 &&
+             request.resource.data.role in ['owner', 'member'] &&
+             request.resource.data.membership_status in ['active', 'left', 'pending'] &&
+             validOptionalTimestamp('joined_at');
+    }
+
+    function isValidAppGroup() {
+      return request.resource.data.keys().hasOnly([
+               'name', 'description', 'mode', 'created_at', 'reveal_at', 'join_code',
+               'photo_count'
+             ]) &&
+             validString('name', 1, 100) &&
+             validString('description', 0, 500) &&
+             request.resource.data.mode is string &&
+             request.resource.data.mode.size() <= 20 &&
+             request.resource.data.created_at is timestamp &&
+             request.resource.data.reveal_at is timestamp &&
+             request.resource.data.join_code is string &&
+             request.resource.data.join_code.matches('^[0-9]{6}$') &&
+             (!( 'photo_count' in request.resource.data) ||
+              (request.resource.data.photo_count is int &&
+               request.resource.data.photo_count >= 0));
+    }
+
+    function isValidSprintGroup() {
+      return request.resource.data.keys().hasOnly([
+               'group_name', 'description', 'mode', 'group_icon', 'creator_id',
+               'member_ids', 'invite_code', 'created_at', 'event_end_at',
+               'photo_count', 'cover_photo'
+             ]) &&
+             validString('group_name', 1, 100) &&
+             validString('description', 0, 500) &&
+             request.resource.data.mode in ['party', 'travel'] &&
+             request.resource.data.creator_id is string &&
+             request.resource.data.creator_id.size() <= 128 &&
+             request.resource.data.member_ids is list &&
+             request.resource.data.member_ids.size() <= 100 &&
+             request.resource.data.invite_code is string &&
+             request.resource.data.invite_code.matches('^[0-9]{6}$') &&
+             request.resource.data.created_at is timestamp &&
+             request.resource.data.event_end_at is timestamp &&
+             request.resource.data.photo_count is int &&
+             request.resource.data.photo_count >= 0 &&
+             validOptionalString('group_icon', 500) &&
+             validOptionalString('cover_photo', 500);
+    }
+
+    function isValidNestedMembership() {
+      return request.resource.data.keys().hasOnly([
+               'group_id', 'user_id', 'membership_status', 'joined_at', 'left_at'
+             ]) &&
+             request.resource.data.group_id is string &&
+             request.resource.data.group_id.size() <= 128 &&
+             request.resource.data.user_id is string &&
+             request.resource.data.user_id.size() <= 128 &&
+             request.resource.data.membership_status in ['active', 'left'] &&
+             request.resource.data.joined_at is timestamp &&
+             validOptionalTimestamp('left_at');
+    }
+
+    function isValidQuest() {
+      return request.resource.data.keys().hasOnly([
+               'prompt', 'checkable', 'order', 'starts_at', 'ends_at', 'source'
+             ]) &&
+             validString('prompt', 1, 500) &&
+             request.resource.data.checkable is bool &&
+             request.resource.data.order is int &&
+             request.resource.data.order >= 0 &&
+             request.resource.data.starts_at is timestamp &&
+             request.resource.data.ends_at is timestamp &&
+             request.resource.data.source in ['bank', 'gemini'];
+    }
+
+    function isValidQuestCheck(data) {
+      return data.keys().hasOnly(['completed', 'confidence', 'reason', 'tags', 'model', 'checked_at']) &&
+             data.completed is bool &&
+             data.confidence is number &&
+             data.confidence >= 0 &&
+             data.confidence <= 1 &&
+             data.reason is string &&
+             data.reason.size() >= 0 &&
+             data.reason.size() <= 500 &&
+             data.tags is list &&
+             data.tags.size() <= 20 &&
+             data.model is string &&
+             data.model.size() <= 100 &&
+             data.checked_at is timestamp;
+    }
+
+    function isValidPhoto() {
+      return request.resource.data.keys().hasOnly([
+               'photo_asset', 'group_id', 'photographer_id', 'captured_at',
+               'quest_id', 'quest_prompt', 'quest_check'
+             ]) &&
+             validString('photo_asset', 1, 500) &&
+             validString('group_id', 1, 128) &&
+             validString('photographer_id', 1, 128) &&
+             request.resource.data.photographer_id == request.auth.uid &&
+             request.resource.data.captured_at is timestamp &&
+             validOptionalString('quest_id', 128) &&
+             validOptionalString('quest_prompt', 500) &&
+             (!( 'quest_check' in request.resource.data) ||
+              isValidQuestCheck(request.resource.data.quest_check));
+    }
+
+    function isValidComment() {
+      return request.resource.data.keys().hasOnly([
+               'author_id', 'author_name', 'text', 'created_at'
+             ]) &&
+             validString('author_id', 1, 128) &&
+             validString('author_name', 1, 50) &&
+             validString('text', 1, 1000) &&
+             request.resource.data.author_id == request.auth.uid &&
+             request.resource.data.created_at is timestamp;
+    }
+
+    function isValidGame() {
+      return request.resource.data.keys().hasOnly([
+               'group_id', 'host_id', 'participant_ids', 'ready_ids',
+               'game_status', 'rounds', 'current_round', 'created_at',
+               'started_at', 'finished_at'
+             ]) &&
+             validString('group_id', 1, 128) &&
+             validString('host_id', 1, 128) &&
+             request.resource.data.participant_ids is list &&
+             request.resource.data.participant_ids.size() <= 100 &&
+             request.resource.data.ready_ids is list &&
+             request.resource.data.ready_ids.size() <= 100 &&
+             request.resource.data.game_status in ['lobby', 'playing', 'finished'] &&
+             request.resource.data.rounds is list &&
+             request.resource.data.rounds.size() <= 10 &&
+             request.resource.data.current_round is int &&
+             request.resource.data.current_round >= 0 &&
+             request.resource.data.created_at is timestamp &&
+             validOptionalTimestamp('started_at') &&
+             validOptionalTimestamp('finished_at');
+    }
+
+    function isValidGuess() {
+      return request.resource.data.keys().hasOnly([
+               'game_session_id', 'user_id', 'round', 'photo_id',
+               'selected_user_id', 'is_correct', 'answered_at'
+             ]) &&
+             validString('game_session_id', 1, 128) &&
+             validString('user_id', 1, 128) &&
+             request.resource.data.user_id == request.auth.uid &&
+             request.resource.data.round is int &&
+             request.resource.data.round >= 0 &&
+             validString('photo_id', 1, 128) &&
+             validString('selected_user_id', 1, 128) &&
+             request.resource.data.is_correct is bool &&
+             request.resource.data.answered_at is timestamp;
+    }
+
+    function isValidFriendRequest() {
+      return request.resource.data.keys().hasOnly([
+               'sender_id', 'recipient_id', 'request_status', 'created_at', 'responded_at'
+             ]) &&
+             validString('sender_id', 1, 128) &&
+             validString('recipient_id', 1, 128) &&
+             request.resource.data.sender_id == request.auth.uid &&
+             request.resource.data.request_status in ['pending', 'accepted', 'declined'] &&
+             request.resource.data.created_at is timestamp &&
+             validOptionalTimestamp('responded_at');
+    }
+
+    function isValidInvitation() {
+      return request.resource.data.keys().hasOnly([
+               'group_id', 'group_name', 'inviter_id', 'inviter_name',
+               'recipient_id', 'invite_status', 'created_at'
+             ]) &&
+             validString('group_id', 1, 128) &&
+             validString('group_name', 1, 100) &&
+             validString('inviter_id', 1, 128) &&
+             validString('inviter_name', 1, 50) &&
+             validString('recipient_id', 1, 128) &&
+             request.resource.data.invite_status in ['pending', 'accepted', 'declined'] &&
+             request.resource.data.created_at is timestamp;
+    }
+
+    function isValidInviteCode() {
+      return request.resource.data.keys().hasOnly(['group_id', 'created_at']) &&
+             validString('group_id', 1, 128) &&
+             request.resource.data.created_at is timestamp;
+    }
+
+    function isValidBankQuest() {
+      return request.resource.data.keys().hasOnly(['prompt', 'modes', 'checkable']) &&
+             validString('prompt', 1, 500) &&
+             request.resource.data.modes is list &&
+             request.resource.data.modes.size() <= 2 &&
+             request.resource.data.checkable is bool;
+    }
+
+    // Public profiles contain no Firestore email or private settings.
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) && isValidUser();
+      allow update: if isOwner(uid) && isValidUser();
+      allow delete: if isOwner(uid);
+
+      match /friends/{friendId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidFriendship() &&
+                      request.resource.data.user_id == uid &&
+                      request.resource.data.friend_id == friendId;
+        allow update: if isOwner(uid) && isValidFriendship() &&
+                      request.resource.data.user_id == resource.data.user_id &&
+                      request.resource.data.friend_id == resource.data.friend_id;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    match /usernames/{username} {
+      allow read: if isAuthenticated();
+      allow create: if isValidUsernameClaim();
+      allow update: if isValidUsernameClaim() &&
+                    request.resource.data.user_id == resource.data.user_id;
+      allow delete: if isAuthenticated() &&
+                    resource.data.user_id == request.auth.uid;
+    }
+
+    match /friends/{friendId} {
+      allow read: if isAuthenticated() &&
+                  (resource.data.user_id1 == request.auth.uid ||
+                   resource.data.user_id2 == request.auth.uid);
+      allow create: if isValidTopLevelFriend();
+      allow update: if isValidTopLevelFriend() &&
+                    request.resource.data.user_id1 == resource.data.user_id1 &&
+                    request.resource.data.user_id2 == resource.data.user_id2;
+      allow delete: if isAuthenticated() &&
+                    (resource.data.user_id1 == request.auth.uid ||
+                     resource.data.user_id2 == request.auth.uid);
+    }
+
+    match /friend_requests/{requestId} {
+      allow read: if isAuthenticated() &&
+                  (resource.data.sender_id == request.auth.uid ||
+                   resource.data.recipient_id == request.auth.uid);
+      allow create: if isValidFriendRequest();
+      allow update: if isAuthenticated() &&
+                    (resource.data.sender_id == request.auth.uid ||
+                     resource.data.recipient_id == request.auth.uid) &&
+                    isValidFriendRequest() &&
+                    request.resource.data.sender_id == resource.data.sender_id &&
+                    request.resource.data.recipient_id == resource.data.recipient_id &&
+                    request.resource.data.created_at == resource.data.created_at;
+      allow delete: if isAuthenticated() &&
+                    (resource.data.sender_id == request.auth.uid ||
+                     resource.data.recipient_id == request.auth.uid);
+    }
+
+    match /membership/{membershipId} {
+      allow read: if isAuthenticated() &&
+                  (resource.data.user_id == request.auth.uid ||
+                   exists(/databases/$(database)/documents/groups/$(resource.data.group_id)));
+      allow create: if isAuthenticated() && isValidMembership() &&
+                    (request.resource.data.user_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(request.resource.data.group_id)).data.creator_id ==
+                       request.auth.uid ||
+                      (exists(/databases/$(database)/documents/groups/$(request.resource.data.group_id)) &&
+                       !get(/databases/$(database)/documents/groups/$(request.resource.data.group_id)).data.keys().hasAny(['creator_id'])));
+      allow update: if isAuthenticated() && isValidMembership() &&
+                    request.resource.data.user_id == resource.data.user_id &&
+                    request.resource.data.group_id == resource.data.group_id &&
+                    (request.resource.data.user_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(resource.data.group_id)).data.creator_id ==
+                       request.auth.uid ||
+                      !get(/databases/$(database)/documents/groups/$(resource.data.group_id)).data.keys().hasAny(['creator_id']));
+      allow delete: if isAuthenticated() &&
+                    (resource.data.user_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(resource.data.group_id)).data.creator_id ==
+                       request.auth.uid ||
+                     !get(/databases/$(database)/documents/groups/$(resource.data.group_id)).data.keys().hasAny(['creator_id']));
+    }
+
+    match /groups/{groupId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                    (isValidAppGroup() ||
+                     (isValidSprintGroup() &&
+                      request.resource.data.creator_id == request.auth.uid &&
+                      request.resource.data.member_ids.hasAny([request.auth.uid]) &&
+                      request.resource.data.photo_count == 0)) &&
+                    ((isValidAppGroup() && true) ||
+                     (isValidSprintGroup() && request.resource.data.creator_id == request.auth.uid));
+      allow update: if isAuthenticated() &&
+                    ((isValidAppGroup() &&
+                      resource.data.join_code == request.resource.data.join_code &&
+                      resource.data.created_at == request.resource.data.created_at &&
+                      (!( 'photo_count' in request.resource.data) ||
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo_count'])) &&
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo_count']) == false ||
+                       request.resource.data.photo_count - resource.data.photo_count == 1)) ||
+                     (isValidSprintGroup() &&
+                      resource.data.creator_id == request.auth.uid));
+      allow delete: if isAuthenticated() &&
+                    ((resource.data.keys().hasAny(['creator_id']) &&
+                      resource.data.creator_id == request.auth.uid));
+    }
+
+    match /groups/{groupId}/members/{memberId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidNestedMembership() &&
+                    request.resource.data.group_id == groupId &&
+                    (request.resource.data.user_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                       request.auth.uid);
+      allow update: if isAuthenticated() && isValidNestedMembership() &&
+                    request.resource.data.group_id == resource.data.group_id &&
+                    request.resource.data.user_id == resource.data.user_id &&
+                    (request.resource.data.user_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                       request.auth.uid);
+      allow delete: if isAuthenticated() &&
+                    (resource.data.user_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                       request.auth.uid);
+    }
+
+    match /groups/{groupId}/quests/{questId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidQuest() &&
+                    get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                      request.auth.uid;
+      allow update: if isAuthenticated() && isValidQuest() &&
+                    get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                      request.auth.uid;
+      allow delete: if isAuthenticated() &&
+                    get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                      request.auth.uid;
+    }
+
+    match /groups/{groupId}/photos/{photoId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidPhoto() &&
+                    request.resource.data.group_id == groupId &&
+                    (get(/databases/$(database)/documents/groups/$(groupId)).data.keys().hasAny(['member_ids']) &&
+                     get(/databases/$(database)/documents/groups/$(groupId)).data.member_ids.hasAny([request.auth.uid]) ||
+                     exists(/databases/$(database)/documents/groups/$(groupId)));
+      allow update: if isAuthenticated() && isValidPhoto() &&
+                    request.resource.data.group_id == resource.data.group_id &&
+                    request.resource.data.photographer_id == resource.data.photographer_id &&
+                    request.resource.data.captured_at == resource.data.captured_at;
+      allow delete: if isAuthenticated() &&
+                    (resource.data.photographer_id == request.auth.uid ||
+                     get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                       request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidComment();
+        allow update: if isAuthenticated() && isValidComment() &&
+                      request.resource.data.author_id == resource.data.author_id &&
+                      request.resource.data.created_at == resource.data.created_at &&
+                      request.resource.data.author_id == request.auth.uid;
+        allow delete: if isAuthenticated() &&
+                      (resource.data.author_id == request.auth.uid ||
+                       get(/databases/$(database)/documents/groups/$(groupId)).data.creator_id ==
+                         request.auth.uid);
+      }
+    }
+
+    match /groups/{groupId}/game_sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidGame() &&
+                    request.resource.data.group_id == groupId &&
+                    request.resource.data.host_id == request.auth.uid &&
+                    request.resource.data.participant_ids.hasAny([request.auth.uid]);
+      allow update: if isAuthenticated() && isValidGame() &&
+                    request.resource.data.group_id == resource.data.group_id &&
+                    request.resource.data.host_id == resource.data.host_id &&
+                    request.resource.data.created_at == resource.data.created_at &&
+                    (resource.data.host_id == request.auth.uid ||
+                     resource.data.participant_ids.hasAny([request.auth.uid]));
+      allow delete: if isAuthenticated() &&
+                    resource.data.host_id == request.auth.uid;
+
+      match /guesses/{guessId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidGuess() &&
+                      request.resource.data.game_session_id == sessionId;
+        allow update: if isAuthenticated() && isValidGuess() &&
+                      request.resource.data.game_session_id == resource.data.game_session_id &&
+                      request.resource.data.user_id == resource.data.user_id &&
+                      request.resource.data.round == resource.data.round &&
+                      request.resource.data.photo_id == resource.data.photo_id &&
+                      request.resource.data.answered_at == resource.data.answered_at;
+        allow delete: if isAuthenticated() &&
+                      resource.data.user_id == request.auth.uid;
+      }
+    }
+
+    match /group_invitations/{invitationId} {
+      allow read: if isAuthenticated() &&
+                  (resource.data.inviter_id == request.auth.uid ||
+                   resource.data.recipient_id == request.auth.uid);
+      allow create: if isAuthenticated() && isValidInvitation() &&
+                    request.resource.data.inviter_id == request.auth.uid &&
+                    get(/databases/$(database)/documents/groups/$(request.resource.data.group_id)).data.creator_id ==
+                      request.auth.uid;
+      allow update: if isAuthenticated() && isValidInvitation() &&
+                    request.resource.data.group_id == resource.data.group_id &&
+                    request.resource.data.inviter_id == resource.data.inviter_id &&
+                    request.resource.data.recipient_id == resource.data.recipient_id &&
+                    request.resource.data.created_at == resource.data.created_at &&
+                    (resource.data.recipient_id == request.auth.uid ||
+                     resource.data.inviter_id == request.auth.uid);
+      allow delete: if isAuthenticated() &&
+                    (resource.data.inviter_id == request.auth.uid ||
+                     resource.data.recipient_id == request.auth.uid);
+    }
+
+    match /invite_codes/{code} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidInviteCode() &&
+                    get(/databases/$(database)/documents/groups/$(request.resource.data.group_id)).data.creator_id ==
+                      request.auth.uid;
+      allow update: if isAuthenticated() && isValidInviteCode() &&
+                    request.resource.data.group_id == resource.data.group_id &&
+                    request.resource.data.created_at == resource.data.created_at;
+      allow delete: if isAuthenticated() &&
+                    get(/databases/$(database)/documents/groups/$(resource.data.group_id)).data.creator_id ==
+                      request.auth.uid;
+    }
+
+    match /quest_bank/{questId} {
+      allow read: if isAuthenticated();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }
