@@ -23,7 +23,7 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .signedOut:
-                AuthFlowView()
+                SignedOutFlowView()
             case .signedIn:
                 NavigationStack {
                     ZStack {
