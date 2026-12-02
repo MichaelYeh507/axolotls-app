@@ -18,6 +18,7 @@ final class GroupDetailsViewModel {
     
     var isSaving = false
     var leaveErrorMessage: String?
+    var lastOpenedErrorMessage: String?
     
     func loadMembers(groupId: String?, curUserId: String?) async {
         guard let curUserId else {
@@ -67,6 +68,37 @@ final class GroupDetailsViewModel {
             isLoading = false
             errorMessage = error.localizedDescription
             return
+        }
+    }
+
+    func markOpened(groupId: String?, userId: String?) async {
+        lastOpenedErrorMessage = nil
+
+        guard let userId else {
+            lastOpenedErrorMessage = "You must be signed in to update group activity"
+            return
+        }
+        guard let groupId else {
+            lastOpenedErrorMessage = "You must select a group to update its activity"
+            return
+        }
+
+        do {
+            let membershipSnapshot = try await Firestore.app
+                .collection("membership")
+                .whereField("user_id", isEqualTo: userId)
+                .whereField("group_id", isEqualTo: groupId)
+                .getDocuments()
+
+            guard let membershipDocument = membershipSnapshot.documents.first else {
+                throw GroupDetailsViewModelError.missingMembership
+            }
+
+            try await membershipDocument.reference.updateData([
+                "last_opened": FieldValue.serverTimestamp()
+            ])
+        } catch {
+            lastOpenedErrorMessage = error.localizedDescription
         }
     }
     
@@ -142,11 +174,14 @@ final class GroupDetailsViewModel {
     
     private enum GroupDetailsViewModelError: LocalizedError {
         case missingUser(String)
+        case missingMembership
     
         var errorDescription: String? {
             switch self {
             case .missingUser(let userId):
                 return "The user \(userId) could not be found."
+            case .missingMembership:
+                return "Your membership in this group could not be found."
             }
         }
     }

@@ -36,12 +36,13 @@ final class GroupsViewModel {
                 try $0.data(as: Membership.self)
             }
 
-            let activeGroupIds = Array(Set(memberships
-                .filter { $0.membershipStatus == "active" }
-                .map(\.groupId)))
+            let activeMemberships = memberships.filter { $0.membershipStatus == "active" }
+            let lastOpenedByGroupId = Dictionary(grouping: activeMemberships, by: \.groupId)
+                .compactMapValues { $0.compactMap(\.lastOpened).max() }
+            let activeGroupIds = Array(Set(activeMemberships.map(\.groupId)))
             
             // Find groups matching these memberships
-            groups = try await activeGroupIds.asyncMap { groupId in
+            let groupsWithLastOpened = try await activeGroupIds.asyncMap { groupId -> (group: Group, lastOpened: Date?) in
                 let snapshot = try await Firestore.app
                     .collection("groups")
                     .document(groupId)
@@ -51,8 +52,23 @@ final class GroupsViewModel {
                     throw GroupsViewModelError.missingGroup(groupId)
                 }
 
-                return try snapshot.data(as: Group.self)
+                return (
+                    group: try snapshot.data(as: Group.self),
+                    lastOpened: lastOpenedByGroupId[groupId]
+                )
             }
+            groups = groupsWithLastOpened.sorted { lhs, rhs in
+                switch (lhs.lastOpened, rhs.lastOpened) {
+                case let (lhsDate?, rhsDate?) where lhsDate != rhsDate:
+                    return lhsDate > rhsDate
+                case (_?, nil):
+                    return true
+                case (nil, _?):
+                    return false
+                default:
+                    return lhs.group.name.localizedCaseInsensitiveCompare(rhs.group.name) == .orderedAscending
+                }
+            }.map(\.group)
             isLoading = false
         } catch {
             groups = []
