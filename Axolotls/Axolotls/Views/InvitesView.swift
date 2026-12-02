@@ -11,61 +11,39 @@ struct InvitesView: View {
     var pendingGroups: [Group]
     var refreshPending: () async -> Void
     
-    @EnvironmentObject private var session: AppSession
-    @State private var viewModel = InvitesViewModel()
+    @State private var selectedGroup: Group?
     
     var body: some View {
         SwiftUI.Group {
             if !pendingGroups.isEmpty {
                 List(pendingGroups) { group in
-                    HStack {
-                        Text("You were invited to join \(group.name)")
-                        Button {
-                            Task {
-                                let accepted = await viewModel.acceptInvite(
-                                    userId: session.userID,
-                                    groupId: group.id
-                                )
-                                if accepted {
-                                    await refreshPending()
-                                }
+                    Button {
+                        selectedGroup = group
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("You were invited to \(group.name)")
+                                    .font(.headline)
                             }
-                        } label: {
-                            Image(systemName: "checkmark")
-                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "info.circle.fill")
+                                .foregroundStyle(.secondary)
                         }
-                        .accessibilityLabel("Accept invite")
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.circle)
-                        .tint(.green)
-                        
-                        Button {
-                            Task {
-                                let accepted = await viewModel.declineInvite(
-                                    userId: session.userID,
-                                    groupId: group.id
-                                )
-                                if accepted {
-                                    await refreshPending()
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .accessibilityLabel("Decline invite")
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.circle)
-                        .tint(.red)
                     }
-                    .padding(.vertical, 2)
+                    .buttonStyle(.plain)
                     .listRowInsets(
-                        EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 8)
+                        EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 12)
                     )
                 }
                 .scrollContentBackground(.hidden)
             }
         }
         .frame(height: 100)
+        .fullScreenCover(item: $selectedGroup) { group in
+            InviteDetailsPopup(group: group) {
+                await refreshPending()
+            }
+            .presentationBackground(.clear)
+        }
     }
 }
