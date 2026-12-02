@@ -38,13 +38,15 @@ struct RootView: View {
                             Text("Hi, \(session.profile?.displayName ?? "")!")
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
-                            InvitesView(
-                                pendingGroups: viewModel.pending,
-                                refreshPending: {
-                                    await viewModel.loadPending(for: session.userID)
-                                    groupsRefreshID += 1
-                                }
-                            )
+                            if (!viewModel.pending.isEmpty) {
+                                InvitesView(
+                                    pendingGroups: viewModel.pending,
+                                    refreshPending: {
+                                        await viewModel.loadPending(for: session.userID)
+                                        groupsRefreshID += 1
+                                    }
+                                )
+                            }
                             
                             VStack(spacing: 2) {
                                 HStack {
