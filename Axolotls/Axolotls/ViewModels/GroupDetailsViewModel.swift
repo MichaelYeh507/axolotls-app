@@ -92,42 +92,41 @@ final class GroupDetailsViewModel {
                 .whereField("group_id", isEqualTo: groupId)
                 .getDocuments()
             
-            if membershipSnapshot.documents.count == 0 {
+            guard let membershipDocument = membershipSnapshot.documents.first else {
                 isSaving = false
-                errorMessage = "The group was not found"
+                leaveErrorMessage = "The group was not found"
                 return false
             }
             
-            let membershipDocument = membershipSnapshot.documents[0]
             let curMember = try membershipDocument.data(as: Membership.self)
             
             // Delete this user's membership with the group
             try await membershipDocument.reference.delete()
-            print("SUCCESS: deleted the user")
             
             if curMember.role == "owner" {
-                print("SUCCESS: Identified the owner")
-                // Find other memberships for the group
-                let otherMembershipsSnapshot = try await Firestore.app
+                // Remaining memberships (active members and pending invites)
+                let remainingSnapshot = try await Firestore.app
                     .collection("membership")
                     .whereField("group_id", isEqualTo: groupId)
-                    .order(by: "joined_at", descending: false)
                     .getDocuments()
                 
-                print("SUCCESS: found \(otherMembershipsSnapshot.documents.count) other members")
+                let remaining = remainingSnapshot.documents.compactMap { document in
+                    (try? document.data(as: Membership.self)).map { (document, $0) }
+                }
                 
-                if otherMembershipsSnapshot.documents.count == 0 {
-                    // Remove group if there are no members
-                    try await Firestore.app.collection("groups").document(groupId).delete()
-                    print("SUCCESS: deleted the group")
+                // The first person to join (earliest joined_at among active members) becomes owner
+                let nextOwner = remaining
+                    .filter { $0.1.membershipStatus == "active" }
+                    .min { ($0.1.joinedAt ?? .distantFuture) < ($1.1.joinedAt ?? .distantFuture) }
+                
+                if let nextOwner {
+                    try await nextOwner.0.reference.updateData(["role": "owner"])
                 } else {
-                    // Replace owner if there are remaining members
-                    let oldestMember = otherMembershipsSnapshot.documents[0]
-                    
-                    try await oldestMember.reference.updateData([
-                        "role": "owner",
-                    ])
-                    print("SUCCESS: made oldest member the owner")
+                    // Nobody active is left: clear outstanding invites and remove the group
+                    for document in remainingSnapshot.documents {
+                        try await document.reference.delete()
+                    }
+                    try await Firestore.app.collection("groups").document(groupId).delete()
                 }
             }
             
@@ -137,6 +136,23 @@ final class GroupDetailsViewModel {
             isSaving = false
             leaveErrorMessage = error.localizedDescription
             return false
+        }
+    }
+    
+    /// Stamps when this user opened the group so the home list can show recent groups first.
+    func markOpened(groupId: String?, userId: String?) async {
+        guard let groupId, let userId else { return }
+        do {
+            let snapshot = try await Firestore.app
+                .collection("membership")
+                .whereField("user_id", isEqualTo: userId)
+                .whereField("group_id", isEqualTo: groupId)
+                .getDocuments()
+            for document in snapshot.documents {
+                try await document.reference.updateData(["last_opened_at": Date()])
+            }
+        } catch {
+            // Not critical: the group just won't move to the top of the list.
         }
     }
     

@@ -151,6 +151,7 @@ struct GroupDetailsView: View {
             }
             .foregroundStyle(.white)
             .task(id: session.userID) {
+                await viewModel.markOpened(groupId: group.id, userId: session.userID)
                 await viewModel.loadMembers(groupId: group.id, curUserId: session.userID)
             }
             .task(id: group.revealAt) {

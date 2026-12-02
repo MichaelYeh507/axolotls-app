@@ -19,37 +19,53 @@ struct GroupsView: View {
     @State private var returnReloadID = 0
     
     var body: some View {
-        SwiftUI.Group {
-            if viewModel.isLoading {
-                ProgressView("Loading groups...")
-            } else if let errorMessage = viewModel.errorMessage {
-                ContentUnavailableView(
-                    "Unable to Load Groups",
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(errorMessage)
-                )
-            } else if viewModel.groups.isEmpty {
-                ContentUnavailableView(
-                    "No Groups Yet",
-                    systemImage: "person.3",
-                    description: Text("Groups you join will appear here.")
-                )
-            } else {
-                List(viewModel.groups) { group in
-                    NavigationLink {
-                        GroupDetailsView(group: group)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(group.name)
-                                .font(.headline)
-                            Text(group.description)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Your Groups")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Spacer()
+                NavigationLink("See All") {
+                    GroupListScreen(kind: .current)
+                }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(.white)
+            }
+            .padding(.horizontal, 20)
+
+            SwiftUI.Group {
+                if viewModel.isLoading {
+                    ProgressView("Loading groups...")
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                } else if let errorMessage = viewModel.errorMessage {
+                    ContentUnavailableView(
+                        "Unable to Load Groups",
+                        systemImage: "exclamationmark.triangle",
+                        description: Text(errorMessage)
+                    )
+                } else if viewModel.currentGroups.isEmpty {
+                    ContentUnavailableView(
+                        "No Groups Yet",
+                        systemImage: "person.3",
+                        description: Text("Groups you join will appear here.")
+                    )
+                } else {
+                    // Most recently opened first; scrolls within a capped height so the
+                    // archive button below always has room.
+                    List(viewModel.currentGroups) { group in
+                        NavigationLink {
+                            GroupDetailsView(group: group)
+                        } label: {
+                            GroupRow(group: group)
                         }
                     }
+                    .scrollContentBackground(.hidden)
                 }
-                .scrollContentBackground(.hidden)
             }
+            .frame(maxHeight: 300)
         }
         .navigationDestination(item: $revealRoute) { route in
             revealDestination(for: route)

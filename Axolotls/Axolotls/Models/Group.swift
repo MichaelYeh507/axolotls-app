@@ -31,3 +31,20 @@ struct Group: Codable, Identifiable {
         case joinCode = "join_code"
     }
 }
+
+// MARK: Archive
+extension Group {
+    /// How long after a group's event ends (its reveal date) before it moves to the archive.
+    static let archiveDelay: TimeInterval = 3 * 24 * 60 * 60
+
+    func isArchived(at date: Date = Date()) -> Bool {
+        revealAt.addingTimeInterval(Self.archiveDelay) < date
+    }
+
+    /// Case-insensitive name search; an empty query matches everything.
+    static func filter(_ groups: [Group], matching query: String) -> [Group] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return groups }
+        return groups.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+}

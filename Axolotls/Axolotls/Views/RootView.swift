@@ -66,8 +66,22 @@ struct RootView: View {
                                 .tint(coral)
                             }
                             
-                            GroupsView(refreshID: groupsRefreshID) // TODO (Part B): Collapse view if there are a lot of groups
-                            
+                            GroupsView(refreshID: groupsRefreshID)
+
+                            NavigationLink {
+                                GroupListScreen(kind: .archived)
+                            } label: {
+                                Label("Archive", systemImage: "archivebox")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.roundedRectangle)
+                            .controlSize(.large)
+                            .tint(.white)
+                            .padding(.horizontal, 20)
+
+                            Spacer(minLength: 0)
+
                             HomeCaptureButton() // Part C: camera
 
                         }
