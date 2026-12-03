@@ -9,6 +9,7 @@ import SwiftUI
 
 struct GroupsView: View {
     var refreshID: Int
+    var isFullScreen = false
     
     @EnvironmentObject private var session: AppSession
     @State private var viewModel = GroupsViewModel()
@@ -21,7 +22,7 @@ struct GroupsView: View {
     var body: some View {
         SwiftUI.Group {
             if viewModel.isLoading {
-                ProgressView("Loading groups...")
+                ProgressView("Loading groups...").foregroundStyle(.white)
             } else if let errorMessage = viewModel.errorMessage {
                 ContentUnavailableView(
                     "Unable to Load Groups",
@@ -51,6 +52,9 @@ struct GroupsView: View {
                 .scrollContentBackground(.hidden)
             }
         }
+        .frame(maxWidth: isFullScreen ? .infinity : nil)
+        .frame(height: isFullScreen ? nil : 150)
+        .frame(maxHeight: isFullScreen ? .infinity : nil)
         .navigationDestination(item: $revealRoute) { route in
             revealDestination(for: route)
         }

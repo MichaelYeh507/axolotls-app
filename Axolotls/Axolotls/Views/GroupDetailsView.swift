@@ -43,7 +43,7 @@ struct GroupDetailsView: View {
                     Text(group.description)
                         .multilineTextAlignment(.leading)
 
-                    VStack {
+                    HStack {
                         Button("Invite People") {
                             invitePopup.toggle()
                         }.sheet(isPresented: $invitePopup) {
@@ -54,6 +54,17 @@ struct GroupDetailsView: View {
                         .controlSize(.large)
                         .foregroundStyle(.black)
                         .tint(coral)
+                        
+                        if (canPlayGame) {
+                            Button("Play Game") {
+                                showGame = true
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.roundedRectangle)
+                            .controlSize(.large)
+                            .foregroundStyle(.black)
+                            .tint(coral)
+                        }
                     }
                     .frame(maxWidth: .infinity)
 
@@ -102,19 +113,10 @@ struct GroupDetailsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("Play Game") {
-                            showGame = true
-                        }
-                        .disabled(!canPlayGame)
                         NavigationLink("Edit Group") {
                             EditGroupView(group: group) { updatedGroup in
                                 group = updatedGroup
                             }
-                        }
-                        Button("Invite People") {
-                            invitePopup.toggle()
-                        }.sheet(isPresented: $invitePopup) {
-                            GroupInviteModalView(group: group, members: viewModel.members)
                         }
                         Button("Leave Group", role: .destructive) {
                             showConfirmation = true

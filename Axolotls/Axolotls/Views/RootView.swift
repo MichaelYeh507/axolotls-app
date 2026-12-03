@@ -23,7 +23,7 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .signedOut:
-                AuthFlowView()
+                SignedOutFlowView()
             case .signedIn:
                 NavigationStack {
                     ZStack {
@@ -38,16 +38,45 @@ struct RootView: View {
                             Text("Hi, \(session.profile?.displayName ?? "")!")
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
-                            InvitesView(
-                                pendingGroups: viewModel.pending,
-                                refreshPending: {
-                                    await viewModel.loadPending(for: session.userID)
-                                    groupsRefreshID += 1
-                                }
-                            )
+                            if (!viewModel.pending.isEmpty) {
+                                InvitesView(
+                                    pendingGroups: viewModel.pending,
+                                    refreshPending: {
+                                        await viewModel.loadPending(for: session.userID)
+                                        groupsRefreshID += 1
+                                    }
+                                )
+                            }
                             
+                            VStack(spacing: 2) {
+                                HStack {
+                                    Text("Your Groups")
+                                        .font(.headline.bold())
+                                        .foregroundStyle(.white)
+                                    Spacer()
+                                    NavigationLink("See All") {
+                                        GroupsView(refreshID: groupsRefreshID, isFullScreen: true)
+                                            .background {
+                                                LinearGradient(
+                                                    colors: [PhotosTheme.darkPurple, PhotosTheme.mediumPurple],
+                                                    startPoint: .trailing,
+                                                    endPoint: .bottomLeading
+                                                )
+                                                .ignoresSafeArea()
+                                            }
+                                            .navigationTitle("Your Groups")
+                                            .navigationBarTitleDisplayMode(.inline)
+                                            .toolbarColorScheme(.dark, for: .navigationBar)
+                                    }
+                                    .foregroundStyle(coral)
+                                }
+                                .padding(.horizontal)
+
+                                GroupsView(refreshID: groupsRefreshID)
+                            }
+
                             HStack {
-                                NavigationLink("New Group") {
+                                NavigationLink("Create New Group") {
                                     NewGroupView()
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -56,7 +85,7 @@ struct RootView: View {
                                 .foregroundStyle(.black)
                                 .tint(coral)
                                 
-                                NavigationLink("Join Group") {
+                                NavigationLink("Join Group by Code") {
                                     JoinGroupView()
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -66,12 +95,10 @@ struct RootView: View {
                                 .tint(coral)
                             }
                             
-                            GroupsView(refreshID: groupsRefreshID) // TODO (Part B): Collapse view if there are a lot of groups
-                            
-                            HomeCaptureButton() // Part C: camera
+                            HomeCaptureButton()
 
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .task(id: session.userID) {
                             await viewModel.loadPending(for: session.userID)
                         }
