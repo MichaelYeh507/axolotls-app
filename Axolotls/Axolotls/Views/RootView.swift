@@ -64,39 +64,42 @@ struct RootView: View {
                                 GroupsView(refreshID: groupsRefreshID)
                             }
 
-                            NavigationLink {
-                                GroupListScreen(kind: .archived)
-                            } label: {
-                                Label("Archive", systemImage: "archivebox")
-                                    .font(.title3.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
-                            }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle)
-                            .controlSize(.extraLarge)
-                            .tint(.white)
-                            .padding(.horizontal)
+                            // Sized to the button row so the Archive button's edges line up with it
+                            VStack(spacing: 12) {
+                                NavigationLink {
+                                    GroupListScreen(kind: .archived)
+                                } label: {
+                                    Label("Archive", systemImage: "archivebox")
+                                        .font(.title3.weight(.semibold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.roundedRectangle)
+                                .controlSize(.extraLarge)
+                                .tint(.white)
 
-                            HStack {
-                                NavigationLink("Create New Group") {
-                                    NewGroupView()
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .buttonBorderShape(.roundedRectangle)
-                                .controlSize(.large)
-                                .foregroundStyle(.black)
-                                .tint(coral)
+                                HStack {
+                                    NavigationLink("Create New Group") {
+                                        NewGroupView()
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .buttonBorderShape(.roundedRectangle)
+                                    .controlSize(.large)
+                                    .foregroundStyle(.black)
+                                    .tint(coral)
                                 
-                                NavigationLink("Join Group by Code") {
-                                    JoinGroupView()
+                                    NavigationLink("Join Group by Code") {
+                                        JoinGroupView()
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .buttonBorderShape(.roundedRectangle)
+                                    .controlSize(.large)
+                                    .foregroundStyle(.black)
+                                    .tint(coral)
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .buttonBorderShape(.roundedRectangle)
-                                .controlSize(.large)
-                                .foregroundStyle(.black)
-                                .tint(coral)
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             
                             HomeCaptureButton()
 
