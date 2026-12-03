@@ -13,6 +13,19 @@ final class GroupsViewModel {
     var groups: [Group] = []
     var isLoading = false
     var errorMessage: String?
+
+    @ObservationIgnored
+    private let fetchGroups: (String) async throws -> [Group]
+
+    init() {
+        fetchGroups = { userId in
+            try await Self.fetchGroups(for: userId)
+        }
+    }
+
+    init(fetchGroups: @escaping (String) async throws -> [Group]) {
+        self.fetchGroups = fetchGroups
+    }
     
     func loadGroups(for userId: String?) async {
         guard let userId else {
@@ -26,38 +39,40 @@ final class GroupsViewModel {
         errorMessage = nil
         
         do {
-            // Find memberships with this user
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .getDocuments()
-
-            let memberships = try membershipSnapshot.documents.map {
-                try $0.data(as: Membership.self)
-            }
-
-            let activeGroupIds = Array(Set(memberships
-                .filter { $0.membershipStatus == "active" }
-                .map(\.groupId)))
-            
-            // Find groups matching these memberships
-            groups = try await activeGroupIds.asyncMap { groupId in
-                let snapshot = try await Firestore.app
-                    .collection("groups")
-                    .document(groupId)
-                    .getDocument()
-
-                guard snapshot.exists else {
-                    throw GroupsViewModelError.missingGroup(groupId)
-                }
-
-                return try snapshot.data(as: Group.self)
-            }
+            groups = try await fetchGroups(userId)
             isLoading = false
         } catch {
             groups = []
             isLoading = false
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private static func fetchGroups(for userId: String) async throws -> [Group] {
+        let membershipSnapshot = try await Firestore.app
+            .collection("membership")
+            .whereField("user_id", isEqualTo: userId)
+            .getDocuments()
+
+        let memberships = try membershipSnapshot.documents.map {
+            try $0.data(as: Membership.self)
+        }
+
+        let activeGroupIds = Array(Set(memberships
+            .filter { $0.membershipStatus == "active" }
+            .map(\.groupId)))
+
+        return try await activeGroupIds.asyncMap { groupId in
+            let snapshot = try await Firestore.app
+                .collection("groups")
+                .document(groupId)
+                .getDocument()
+
+            guard snapshot.exists else {
+                throw GroupsViewModelError.missingGroup(groupId)
+            }
+
+            return try snapshot.data(as: Group.self)
         }
     }
     
