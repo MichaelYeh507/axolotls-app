@@ -18,28 +18,6 @@ final class GroupDetailsViewModel {
     
     var isSaving = false
     var leaveErrorMessage: String?
-
-    @ObservationIgnored
-    private let fetchMembers: (String, String) async throws -> [UserProfile]
-    @ObservationIgnored
-    private let leaveGroupOperation: (String, String) async throws -> Bool
-
-    init() {
-        fetchMembers = { groupId, curUserId in
-            try await Self.fetchMembers(groupId: groupId, excluding: curUserId)
-        }
-        leaveGroupOperation = { groupId, userId in
-            try await Self.performLeaveGroup(groupId: groupId, userId: userId)
-        }
-    }
-
-    init(
-        fetchMembers: @escaping (String, String) async throws -> [UserProfile],
-        leaveGroup: @escaping (String, String) async throws -> Bool
-    ) {
-        self.fetchMembers = fetchMembers
-        leaveGroupOperation = leaveGroup
-    }
     
     func loadMembers(groupId: String?, curUserId: String?) async {
         guard let curUserId else {
@@ -59,7 +37,31 @@ final class GroupDetailsViewModel {
         errorMessage = nil
         
         do {
-            members = try await fetchMembers(groupId, curUserId)
+            let membershipSnapshot = try await Firestore.app
+                .collection("membership")
+                .whereField("group_id", isEqualTo: groupId)
+                .getDocuments()
+            
+            let memberships = try membershipSnapshot.documents.map {
+                try $0.data(as: Membership.self)
+            }
+
+            let activeUserIds = Array(Set(memberships
+                .filter { ($0.membershipStatus == "active") && ($0.userId != curUserId)}
+                .map(\.userId)))
+            
+            members = try await activeUserIds.asyncMap { userId in
+                let snapshot = try await Firestore.app
+                    .collection("users")
+                    .document(userId)
+                    .getDocument()
+
+                guard snapshot.exists else {
+                    throw GroupDetailsViewModelError.missingUser(userId)
+                }
+
+                return try snapshot.data(as: UserProfile.self)
+            }
             isLoading = false
         } catch {
             isLoading = false
@@ -84,87 +86,58 @@ final class GroupDetailsViewModel {
         leaveErrorMessage = nil
         
         do {
-            let didLeave = try await leaveGroupOperation(groupId, userId)
-            isSaving = false
-
-            if !didLeave {
+            let membershipSnapshot = try await Firestore.app
+                .collection("membership")
+                .whereField("user_id", isEqualTo: userId)
+                .whereField("group_id", isEqualTo: groupId)
+                .getDocuments()
+            
+            if membershipSnapshot.documents.count == 0 {
+                isSaving = false
                 errorMessage = "The group was not found"
                 return false
             }
-
+            
+            let membershipDocument = membershipSnapshot.documents[0]
+            let curMember = try membershipDocument.data(as: Membership.self)
+            
+            // Delete this user's membership with the group
+            try await membershipDocument.reference.delete()
+            print("SUCCESS: deleted the user")
+            
+            if curMember.role == "owner" {
+                print("SUCCESS: Identified the owner")
+                // Find other memberships for the group
+                let otherMembershipsSnapshot = try await Firestore.app
+                    .collection("membership")
+                    .whereField("group_id", isEqualTo: groupId)
+                    .order(by: "joined_at", descending: false)
+                    .getDocuments()
+                
+                print("SUCCESS: found \(otherMembershipsSnapshot.documents.count) other members")
+                
+                if otherMembershipsSnapshot.documents.count == 0 {
+                    // Remove group if there are no members
+                    try await Firestore.app.collection("groups").document(groupId).delete()
+                    print("SUCCESS: deleted the group")
+                } else {
+                    // Replace owner if there are remaining members
+                    let oldestMember = otherMembershipsSnapshot.documents[0]
+                    
+                    try await oldestMember.reference.updateData([
+                        "role": "owner",
+                    ])
+                    print("SUCCESS: made oldest member the owner")
+                }
+            }
+            
+            isSaving = false
             return true
         } catch {
             isSaving = false
             leaveErrorMessage = error.localizedDescription
             return false
         }
-    }
-
-    private static func fetchMembers(
-        groupId: String,
-        excluding curUserId: String
-    ) async throws -> [UserProfile] {
-        let membershipSnapshot = try await Firestore.app
-            .collection("membership")
-            .whereField("group_id", isEqualTo: groupId)
-            .getDocuments()
-
-        let memberships = try membershipSnapshot.documents.map {
-            try $0.data(as: Membership.self)
-        }
-
-        let activeUserIds = Array(Set(memberships
-            .filter { $0.membershipStatus == "active" && $0.userId != curUserId }
-            .map(\.userId)))
-
-        return try await activeUserIds.asyncMap { userId in
-            let snapshot = try await Firestore.app
-                .collection("users")
-                .document(userId)
-                .getDocument()
-
-            guard snapshot.exists else {
-                throw GroupDetailsViewModelError.missingUser(userId)
-            }
-
-            return try snapshot.data(as: UserProfile.self)
-        }
-    }
-
-    private static func performLeaveGroup(groupId: String, userId: String) async throws -> Bool {
-        let membershipSnapshot = try await Firestore.app
-            .collection("membership")
-            .whereField("user_id", isEqualTo: userId)
-            .whereField("group_id", isEqualTo: groupId)
-            .getDocuments()
-
-        guard let membershipDocument = membershipSnapshot.documents.first else {
-            return false
-        }
-
-        let curMember = try membershipDocument.data(as: Membership.self)
-
-        try await membershipDocument.reference.delete()
-
-        if curMember.role == "owner" {
-            let otherMembershipsSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("group_id", isEqualTo: groupId)
-                .order(by: "joined_at", descending: false)
-                .getDocuments()
-
-            if otherMembershipsSnapshot.documents.isEmpty {
-                try await Firestore.app.collection("groups").document(groupId).delete()
-            } else {
-                let oldestMember = otherMembershipsSnapshot.documents[0]
-
-                try await oldestMember.reference.updateData([
-                    "role": "owner",
-                ])
-            }
-        }
-
-        return true
     }
     
     private enum GroupDetailsViewModelError: LocalizedError {

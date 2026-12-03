@@ -17,21 +17,6 @@ final class GroupInviteModalViewModel {
     var isSaving = false
     var errorMessage: String?
     var inviteErrorMessage: String?
-
-    @ObservationIgnored
-    private let addMembership: (Membership) throws -> Void
-
-    init() {
-        addMembership = { membership in
-            try Firestore.app
-                .collection("membership")
-                .addDocument(from: membership)
-        }
-    }
-
-    init(addMembership: @escaping (Membership) throws -> Void) {
-        self.addMembership = addMembership
-    }
     
     func loadFriends(curUserId: String?, members: [UserProfile]) async {
         guard let curUserId else {
@@ -92,7 +77,7 @@ final class GroupInviteModalViewModel {
     
     func inviteFriends(groupId: String?) async -> Bool {
         guard let groupId else {
-            isSaving = false
+            isLoading = false
             inviteErrorMessage = "You must select a group to view it's details"
             return false
         }
@@ -105,7 +90,7 @@ final class GroupInviteModalViewModel {
         do {
             for friend in selectedFriends {
                 guard let friendId = friend.id else {
-                    isSaving = false
+                    isLoading = false
                     inviteErrorMessage = "You must select a friend to invite them"
                     return false
                 }
@@ -118,7 +103,9 @@ final class GroupInviteModalViewModel {
                     joinedAt: nil,
                 )
                 
-                try addMembership(membership)
+                try Firestore.app
+                    .collection("membership")
+                    .addDocument(from: membership)
                 
                 isSaving = false
             }
