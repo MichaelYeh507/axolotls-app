@@ -5,8 +5,8 @@
 //  Created by Stephanie Reed on 12/2/26.
 //
 
+import Foundation
 import Observation
-import FirebaseFirestore
 
 @MainActor
 @Observable
@@ -38,6 +38,17 @@ final class AddFriendsViewModel {
     // Declining requests
     var isSavingDecline = false
     var errorMessageDecline: String?
+
+    @ObservationIgnored
+    private let store: FriendsStore
+
+    init() {
+        store = FirestoreFriendsStore()
+    }
+
+    init(store: FriendsStore) {
+        self.store = store
+    }
     
     func loadPending(for userId: String?) async {
         guard let userId else {
@@ -51,29 +62,15 @@ final class AddFriendsViewModel {
         errorMessagePending = nil
         
         do {
-            let friendSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereField("user_id2", isEqualTo: userId)
-                .whereField("status", isEqualTo: "pending")
-                .getDocuments()
-            
-            let friendData = try friendSnapshot.documents.map{
-                try $0.data(as: Friend.self)
-            }
+            let friendData = try await store.pendingRequests(to: userId)
             
             let friendUserIds = friendData.map(\.userId1)
             
             pendingFriends = try await friendUserIds.asyncMap { userId in
-                let snapshot = try await Firestore.app
-                    .collection("users")
-                    .document(userId)
-                    .getDocument()
-
-                guard snapshot.exists else {
+                guard let user = try await store.userProfile(id: userId) else {
                     throw FriendsViewModelError.missingUserProfile(userId)
                 }
-
-                return try snapshot.data(as: UserProfile.self)
+                return user
             }
             
             isLoadingPending = false
@@ -97,33 +94,14 @@ final class AddFriendsViewModel {
         errorMessageKnown = nil
 
         do {
-            // Find memberships with this user
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .getDocuments()
+            let membershipData = try await store.memberships(forUser: userId)
 
-            // Convert to Membership objects
-            let membershipData = try membershipSnapshot.documents.map {
-                try $0.data(as: Membership.self)
-            }
-
-            // Extract group ids associated with this user
             let groupIds = Set(membershipData
                 .filter { $0.membershipStatus == "active" }
                 .map(\.groupId))
 
-            // All members of the same groups (excluding this user, no duplicates)
             let membershipsInGroups = try await groupIds.sorted().asyncMap { groupId in
-                let snapshot = try await Firestore.app
-                    .collection("membership")
-                    .whereField("group_id", isEqualTo: groupId)
-                    .whereField("user_id", isNotEqualTo: userId)
-                    .getDocuments()
-
-                return try snapshot.documents.map {
-                    try $0.data(as: Membership.self)
-                }
+                try await store.memberships(inGroup: groupId, excluding: userId)
             }
 
             let groupmateIds = Set(membershipsInGroups
@@ -132,17 +110,7 @@ final class AddFriendsViewModel {
                 .map(\.userId))
 
             // Filter members to those that are not already friends
-            let friendSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereFilter(Filter.orFilter([
-                    Filter.whereField("user_id1", isEqualTo: userId),
-                    Filter.whereField("user_id2", isEqualTo: userId)
-                ]))
-                .getDocuments()
-
-            let friendData = try friendSnapshot.documents.map {
-                try $0.data(as: Friend.self)
-            }
+            let friendData = try await store.friends(forUser: userId, status: nil)
             let friendIds = Set(friendData.compactMap { friend -> String? in
                 if friend.userId1 == userId {
                     return friend.userId2
@@ -155,16 +123,10 @@ final class AddFriendsViewModel {
 
             let knownUserIds = groupmateIds.subtracting(friendIds).sorted()
             knownUsers = try await knownUserIds.asyncMap { candidateId in
-                let snapshot = try await Firestore.app
-                    .collection("users")
-                    .document(candidateId)
-                    .getDocument()
-
-                guard snapshot.exists else {
+                guard let user = try await store.userProfile(id: candidateId) else {
                     throw FriendsViewModelError.missingUserProfile(candidateId)
                 }
-
-                return try snapshot.data(as: UserProfile.self)
+                return user
             }
             knownUsers.sort {
                 $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
@@ -196,17 +158,7 @@ final class AddFriendsViewModel {
         errorMessageRequest = nil
         
         do {
-            let friendSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereFilter(Filter.orFilter([
-                    Filter.whereField("user_id1", isEqualTo: curUserId),
-                    Filter.whereField("user_id2", isEqualTo: curUserId)
-                ]))
-                .getDocuments()
-
-            let existingFriends = try friendSnapshot.documents.map {
-                try $0.data(as: Friend.self)
-            }
+            let existingFriends = try await store.friends(forUser: curUserId, status: nil)
             let isAlreadyFriends = existingFriends.contains { friend in
                 (friend.userId1 == curUserId && friend.userId2 == requestedUserId)
                     || (friend.userId1 == requestedUserId && friend.userId2 == curUserId)
@@ -224,9 +176,7 @@ final class AddFriendsViewModel {
                 status: "pending"
             )
             
-            try Firestore.app
-                .collection("friends")
-                .addDocument(from: friend)
+            try store.addFriend(friend)
             
             isSaving = false
             return true
@@ -254,23 +204,16 @@ final class AddFriendsViewModel {
         errorMessageAccept = nil
         
         do {
-            let friendSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereField("user_id1", isEqualTo: requestUserId)
-                .whereField("user_id2", isEqualTo: curUserId)
-                .getDocuments()
-            
-            if friendSnapshot.documents.count == 0 {
+            let didUpdate = try await store.updateFriendRequest(
+                from: requestUserId,
+                to: curUserId,
+                status: "accepted"
+            )
+            if !didUpdate {
                 isSavingAccept = false
                 errorMessageAccept = "No request from this friend was found"
                 return false
             }
-            
-            let friendDocument = friendSnapshot.documents[0]
-            
-            try await friendDocument.reference.updateData([
-                "status": "accepted"
-            ])
             
             isSavingAccept = false
             
@@ -299,20 +242,12 @@ final class AddFriendsViewModel {
         errorMessageDecline = nil
         
         do {
-            let friendSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereField("user_id1", isEqualTo: requestUserId)
-                .whereField("user_id2", isEqualTo: curUserId)
-                .getDocuments()
-            
-            if friendSnapshot.documents.count == 0 {
+            let didDelete = try await store.deleteFriendRequest(from: requestUserId, to: curUserId)
+            if !didDelete {
                 isSavingDecline = false
                 errorMessageDecline = "No request from this friend was found"
                 return false
             }
-            
-            let friendDocument = friendSnapshot.documents[0]
-            try await friendDocument.reference.delete()
             
             isSavingDecline = false
             return true
@@ -374,30 +309,18 @@ final class AddFriendsViewModel {
         errorMessageUserSearch = nil
 
         do {
-            let usernameSnapshot = try await Firestore.app
-                .collection("usernames")
-                .document(normalizedUsername)
-                .getDocument()
-
-            guard usernameSnapshot.exists else {
+            guard let claim = try await store.usernameClaim(username: normalizedUsername) else {
                 isLoadingUserSearch = false
                 errorMessageUserSearch = "No user found with username @\(normalizedUsername)"
                 return nil
             }
 
-            let claim = try usernameSnapshot.data(as: UsernameClaim.self)
-            let userSnapshot = try await Firestore.app
-                .collection("users")
-                .document(claim.userId)
-                .getDocument()
-
-            guard userSnapshot.exists else {
+            guard let user = try await store.userProfile(id: claim.userId) else {
                 throw FriendsViewModelError.missingUserProfile(claim.userId)
             }
 
-            let userData = try userSnapshot.data(as: UserProfile.self)
             isLoadingUserSearch = false
-            return userData
+            return user
         } catch {
             isLoadingUserSearch = false
             errorMessageUserSearch = error.localizedDescription

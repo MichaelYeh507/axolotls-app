@@ -5,8 +5,8 @@
 //  Created by Stephanie Reed on 12/3/26.
 //
 
+import Foundation
 import Observation
-import FirebaseFirestore
 
 @MainActor
 @Observable
@@ -18,6 +18,17 @@ final class FriendsListViewModel {
     
     var isSaving = false
     var errorMessageSaving: String?
+
+    @ObservationIgnored
+    private let store: FriendsStore
+
+    init() {
+        store = FirestoreFriendsStore()
+    }
+
+    init(store: FriendsStore) {
+        self.store = store
+    }
     
     func loadFriends(for userId: String?) async {
         guard let userId else {
@@ -31,18 +42,7 @@ final class FriendsListViewModel {
         errorMessageLoading = nil
         
         do {
-            let friendsSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereFilter(Filter.orFilter([
-                    Filter.whereField("user_id1", isEqualTo: userId),
-                    Filter.whereField("user_id2", isEqualTo: userId)
-                ]))
-                .whereField("status", isEqualTo: "accepted")
-                .getDocuments()
-            
-            let friendsData = try friendsSnapshot.documents.map {
-                try $0.data(as: Friend.self)
-            }
+            let friendsData = try await store.friends(forUser: userId, status: "accepted")
             
             let friendUserIds = Array(Set(friendsData
                 .map{
@@ -54,16 +54,10 @@ final class FriendsListViewModel {
                 }))
             
             friends = try await friendUserIds.asyncMap { userId in
-                let snapshot = try await Firestore.app
-                    .collection("users")
-                    .document(userId)
-                    .getDocument()
-
-                guard snapshot.exists else {
+                guard let user = try await store.userProfile(id: userId) else {
                     throw FriendsListViewModelError.missingUser(userId)
                 }
-
-                return try snapshot.data(as: UserProfile.self)
+                return user
             }
             
             isLoading = false
@@ -91,26 +85,12 @@ final class FriendsListViewModel {
         errorMessageSaving = nil
         
         do {
-            let friendSnapshot = try await Firestore.app
-                .collection("friends")
-                .whereFilter(Filter.orFilter([
-                    Filter.whereField("user_id1", isEqualTo: curUserId),
-                    Filter.whereField("user_id2", isEqualTo: curUserId)
-                ]))
-                .whereFilter(Filter.orFilter([
-                    Filter.whereField("user_id1", isEqualTo: friendId),
-                    Filter.whereField("user_id2", isEqualTo: friendId)
-                ]))
-                .getDocuments()
-            
-            if friendSnapshot.documents.count == 0 {
+            let didDelete = try await store.deleteFriendship(between: curUserId, and: friendId)
+            if !didDelete {
                 isSaving = false
                 errorMessageSaving = "This user is not marked as a friend"
                 return false
             }
-            
-            let friendDocument = friendSnapshot.documents[0]
-            try await friendDocument.reference.delete()
             
             isSaving = false
             return true

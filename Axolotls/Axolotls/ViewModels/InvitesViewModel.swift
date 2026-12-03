@@ -5,11 +5,17 @@
 //  Created by Stephanie Reed on 11/7/26.
 //
 
-import FirebaseFirestore
+import Foundation
 
 final class InvitesViewModel {
     var isSaving = false
     var errorMessage: String?
+
+    private let store: FriendsStore
+
+    init(store: FriendsStore = FirestoreFriendsStore()) {
+        self.store = store
+    }
     
     func acceptInvite(userId: String?, groupId: String?) async -> Bool {
         guard let userId else {
@@ -27,23 +33,16 @@ final class InvitesViewModel {
         errorMessage = nil
         
         do {
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .whereField("group_id", isEqualTo: groupId)
-                .getDocuments()
-            
-            if membershipSnapshot.documents.count == 0 {
+            let didUpdate = try await store.updateMembership(
+                userId: userId,
+                groupId: groupId,
+                status: "active"
+            )
+            if !didUpdate {
                 isSaving = false
                 errorMessage = "No invite for this group was found"
                 return false
             }
-            
-            let membershipDocument = membershipSnapshot.documents[0]
-            try await membershipDocument.reference.updateData([
-                "membership_status": "active",
-                "joined_at": Date()
-            ])
             
             isSaving = false
             return true
@@ -70,20 +69,12 @@ final class InvitesViewModel {
         errorMessage = nil
         
         do {
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .whereField("group_id", isEqualTo: groupId)
-                .getDocuments()
-            
-            if membershipSnapshot.documents.count == 0 {
+            let didDelete = try await store.deleteMembership(userId: userId, groupId: groupId)
+            if !didDelete {
                 isSaving = false
                 errorMessage = "No invite for this group was found"
                 return false
             }
-            
-            let membershipDocument = membershipSnapshot.documents[0]
-            try await membershipDocument.reference.delete()
             
             isSaving = false
             return true
