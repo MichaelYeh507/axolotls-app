@@ -27,15 +27,23 @@ struct GroupsView: View {
                     "Unable to Load Groups",
                     systemImage: "exclamationmark.triangle",
                     description: Text(errorMessage)
-                )
-            } else if viewModel.groups.isEmpty {
-                ContentUnavailableView(
-                    "No Groups Yet",
-                    systemImage: "person.3",
-                    description: Text("Groups you join will appear here.")
-                )
+                ).foregroundStyle(.white)
+            } else if viewModel.upcomingGroups.isEmpty {
+                if viewModel.groups.isEmpty {
+                    ContentUnavailableView(
+                        "No Groups Yet",
+                        systemImage: "person.3",
+                        description: Text("Groups you join will appear here.")
+                    ).foregroundStyle(.white)
+                } else {
+                    ContentUnavailableView(
+                        "No Upcoming Groups",
+                        systemImage: "clock",
+                        description: Text("Groups disappear from this list after their reveal date.")
+                    ).foregroundStyle(.white)
+                }
             } else {
-                List(viewModel.groups) { group in
+                List(viewModel.upcomingGroups) { group in
                     NavigationLink {
                         GroupDetailsView(group: group)
                     } label: {

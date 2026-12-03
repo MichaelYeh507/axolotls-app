@@ -13,10 +13,16 @@ final class GroupsViewModel {
     var groups: [Group] = []
     var isLoading = false
     var errorMessage: String?
+    private(set) var currentDate = Date()
+
+    var upcomingGroups: [Group] {
+        groups.filter { $0.revealAt > currentDate }
+    }
     
     func loadGroups(for userId: String?) async {
         guard let userId else {
             groups = []
+            currentDate = Date()
             isLoading = false
             errorMessage = nil
             return
@@ -69,14 +75,16 @@ final class GroupsViewModel {
                     return lhs.group.name.localizedCaseInsensitiveCompare(rhs.group.name) == .orderedAscending
                 }
             }.map(\.group)
+            currentDate = Date()
             isLoading = false
         } catch {
             groups = []
+            currentDate = Date()
             isLoading = false
             errorMessage = error.localizedDescription
         }
     }
-    
+
     private enum GroupsViewModelError: LocalizedError {
         case missingGroup(String)
     
