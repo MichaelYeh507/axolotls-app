@@ -5,7 +5,7 @@
 //  Created by Stephanie Reed on 11/7/26.
 //
 
-import FirebaseFirestore
+import Foundation
 
 @MainActor
 final class JoinGroupViewModel {
@@ -17,14 +17,27 @@ final class JoinGroupViewModel {
     private let addMembership: (Membership) throws -> Void
 
     init() {
+        let store = FirestoreJoinGroupStore()
         findGroupID = { joinCode in
-            try await Self.findGroupID(joinCode: joinCode)
+            try await store.findGroupID(joinCode: joinCode)
         }
         membershipExists = { userId, groupId in
-            try await Self.membershipExists(userId: userId, groupId: groupId)
+            try await store.membershipExists(userId: userId, groupId: groupId)
         }
         addMembership = { membership in
-            try Self.addMembership(membership)
+            try store.addMembership(membership)
+        }
+    }
+
+    init(store: JoinGroupStore) {
+        findGroupID = { joinCode in
+            try await store.findGroupID(joinCode: joinCode)
+        }
+        membershipExists = { userId, groupId in
+            try await store.membershipExists(userId: userId, groupId: groupId)
+        }
+        addMembership = { membership in
+            try store.addMembership(membership)
         }
     }
 
@@ -83,28 +96,4 @@ final class JoinGroupViewModel {
         }
     }
 
-    private static func findGroupID(joinCode: String) async throws -> String? {
-        let snapshot = try await Firestore.app
-            .collection("groups")
-            .whereField("join_code", isEqualTo: joinCode)
-            .getDocuments()
-
-        return snapshot.documents.first?.documentID
-    }
-
-    private static func membershipExists(userId: String, groupId: String) async throws -> Bool {
-        let snapshot = try await Firestore.app
-            .collection("membership")
-            .whereField("user_id", isEqualTo: userId)
-            .whereField("group_id", isEqualTo: groupId)
-            .getDocuments()
-
-        return !snapshot.documents.isEmpty
-    }
-
-    private static func addMembership(_ membership: Membership) throws {
-        try Firestore.app
-            .collection("membership")
-            .addDocument(from: membership)
-    }
 }

@@ -4,8 +4,8 @@
 //
 //  Created by Stephanie Reed on 11/5/26.
 //
+import Foundation
 import Observation
-import FirebaseFirestore
 
 @MainActor
 @Observable
@@ -14,6 +14,17 @@ final class GroupsViewModel {
     var isLoading = false
     var errorMessage: String?
     private(set) var currentDate = Date()
+
+    @ObservationIgnored
+    private let store: GroupsStore
+
+    init() {
+        store = FirestoreGroupsStore()
+    }
+
+    init(store: GroupsStore) {
+        self.store = store
+    }
 
     var upcomingGroups: [Group] {
         groups.filter { $0.revealAt > currentDate }
@@ -32,15 +43,7 @@ final class GroupsViewModel {
         errorMessage = nil
         
         do {
-            // Find memberships with this user
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .getDocuments()
-
-            let memberships = try membershipSnapshot.documents.map {
-                try $0.data(as: Membership.self)
-            }
+            let memberships = try await store.fetchMemberships(userId: userId)
 
             let activeMemberships = memberships.filter { $0.membershipStatus == "active" }
             let lastOpenedByGroupId = Dictionary(grouping: activeMemberships, by: \.groupId)
@@ -49,17 +52,12 @@ final class GroupsViewModel {
             
             // Find groups matching these memberships
             let groupsWithLastOpened = try await activeGroupIds.asyncMap { groupId -> (group: Group, lastOpened: Date?) in
-                let snapshot = try await Firestore.app
-                    .collection("groups")
-                    .document(groupId)
-                    .getDocument()
-
-                guard snapshot.exists else {
+                guard let group = try await store.fetchGroup(id: groupId) else {
                     throw GroupsViewModelError.missingGroup(groupId)
                 }
 
                 return (
-                    group: try snapshot.data(as: Group.self),
+                    group: group,
                     lastOpened: lastOpenedByGroupId[groupId]
                 )
             }
