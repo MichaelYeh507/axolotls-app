@@ -22,9 +22,14 @@ final class AddFriendsViewModel {
     var isLoadingKnown = false
     var errorMessageKnown: String?
     
+    // Loading User Search
+    var isLoadingUserSearch = false
+    var errorMessageUserSearch: String?
+
     // Sending requests
     var isSaving = false
     var errorMessageRequest: String?
+    var errorMessageUsernameRequest: String?
     
     // Accepting requests
     var isSavingAccept = false
@@ -315,6 +320,88 @@ final class AddFriendsViewModel {
             isSavingDecline = false
             errorMessageDecline = error.localizedDescription
             return false
+        }
+    }
+
+    func requestByUser(curUserId: String?, username: String?) async -> Bool {
+        errorMessageUsernameRequest = nil
+
+        guard let curUserId else {
+            errorMessageUsernameRequest = "You must be signed in to request a friend"
+            return false
+        }
+
+        guard let user = await findUser(for: username) else {
+            errorMessageUsernameRequest = errorMessageUserSearch
+            return false
+        }
+
+        guard let requestedUserId = user.id else {
+            errorMessageUsernameRequest = "The requested user's profile could not be found"
+            return false
+        }
+
+        guard requestedUserId != curUserId else {
+            errorMessageUsernameRequest = "You can't send a friend request to yourself"
+            return false
+        }
+
+        let succeeded = await requestFriend(
+            curUserId: curUserId,
+            requestedUserId: requestedUserId
+        )
+        if !succeeded {
+            errorMessageUsernameRequest = errorMessageRequest
+        }
+        return succeeded
+    }
+
+    func findUser(for username: String?) async -> UserProfile? {
+        guard let username else {
+            isLoadingUserSearch = false
+            errorMessageUserSearch = "You must select a username to find a user"
+            return nil
+        }
+
+        let normalizedUsername = AccountService.normalize(username)
+        guard AccountService.isValid(username: normalizedUsername) else {
+            isLoadingUserSearch = false
+            errorMessageUserSearch = "Enter a valid username"
+            return nil
+        }
+
+        isLoadingUserSearch = true
+        errorMessageUserSearch = nil
+
+        do {
+            let usernameSnapshot = try await Firestore.app
+                .collection("usernames")
+                .document(normalizedUsername)
+                .getDocument()
+
+            guard usernameSnapshot.exists else {
+                isLoadingUserSearch = false
+                errorMessageUserSearch = "No user found with username @\(normalizedUsername)"
+                return nil
+            }
+
+            let claim = try usernameSnapshot.data(as: UsernameClaim.self)
+            let userSnapshot = try await Firestore.app
+                .collection("users")
+                .document(claim.userId)
+                .getDocument()
+
+            guard userSnapshot.exists else {
+                throw FriendsViewModelError.missingUserProfile(claim.userId)
+            }
+
+            let userData = try userSnapshot.data(as: UserProfile.self)
+            isLoadingUserSearch = false
+            return userData
+        } catch {
+            isLoadingUserSearch = false
+            errorMessageUserSearch = error.localizedDescription
+            return nil
         }
     }
 

@@ -29,5 +29,6 @@ struct FriendsView: View {
         .toolbarColorScheme(.dark, for: .tabBar)
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
     }
 }

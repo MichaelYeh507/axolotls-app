@@ -10,6 +10,8 @@ import SwiftUI
 struct AddFriendsView: View {
     @EnvironmentObject private var session: AppSession
     @State private var viewModel = AddFriendsViewModel()
+    @State private var username = ""
+    @State private var usernameRequestSent = false
     @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
@@ -26,6 +28,53 @@ struct AddFriendsView: View {
             .ignoresSafeArea()
             
             VStack {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Add by Username")
+                        .font(.headline.bold())
+
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Text("@")
+                            TextField("username", text: $username)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .textContentType(.username)
+                                .submitLabel(.send)
+                                .onSubmit(sendUsernameRequest)
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(height: 44)
+                        .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+
+                        Button(action: sendUsernameRequest) {
+                            if viewModel.isLoadingUserSearch || viewModel.isSaving {
+                                ProgressView()
+                                    .tint(.black)
+                            } else {
+                                Text("Request")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(coral)
+                        .foregroundStyle(.black)
+                        .disabled(
+                            username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || viewModel.isLoadingUserSearch
+                                || viewModel.isSaving
+                        )
+                    }
+
+                    if let errorMessage = viewModel.errorMessageUsernameRequest {
+                        Text(errorMessage)
+                            .foregroundStyle(.red)
+                    } else if usernameRequestSent && username.isEmpty {
+                        Text("Friend request sent.")
+                            .foregroundStyle(.white)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+
                 SwiftUI.Group {
                     if viewModel.isLoadingPending {
                         ProgressView("Loading requests...").foregroundStyle(.white)
@@ -131,6 +180,19 @@ struct AddFriendsView: View {
             }
         }
         .foregroundStyle(.white)
+    }
+
+    private func sendUsernameRequest() {
+        Task {
+            let succeeded = await viewModel.requestByUser(
+                curUserId: session.userID,
+                username: username
+            )
+            usernameRequestSent = succeeded
+            if succeeded {
+                username = ""
+            }
+        }
     }
     
 }
