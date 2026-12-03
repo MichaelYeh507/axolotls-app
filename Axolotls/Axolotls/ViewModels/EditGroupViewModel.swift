@@ -22,17 +22,23 @@ final class EditGroupViewModel {
     
     var isSaving = false
     var errorMessage: String?
+
+    @ObservationIgnored
+    private let saveGroupOperation: (Group) throws -> Void
     
     var isValid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
     }
     
-    init(group: Group) {
+    init(group: Group, saveGroup: ((Group) throws -> Void)? = nil) {
         self.group = group
         self.name = group.name
         self.description = group.description
         self.mode = group.mode
         self.revealAt = group.revealAt
+        saveGroupOperation = saveGroup ?? { group in
+            try Self.saveGroup(group)
+        }
     }
     
     @MainActor
@@ -56,10 +62,7 @@ final class EditGroupViewModel {
         )
         
         do {
-            try Firestore.app
-                .collection("groups")
-                .document(groupID)
-                .setData(from: updatedGroup, merge: true)
+            try saveGroupOperation(updatedGroup)
             
             isSaving = false
             return updatedGroup
@@ -68,5 +71,20 @@ final class EditGroupViewModel {
             self.errorMessage = error.localizedDescription
             return nil
         }
+    }
+
+    private static func saveGroup(_ group: Group) throws {
+        guard let groupID = group.id else {
+            throw NSError(
+                domain: "EditGroupViewModel",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Missing group document ID."]
+            )
+        }
+
+        try Firestore.app
+            .collection("groups")
+            .document(groupID)
+            .setData(from: group, merge: true)
     }
 }
