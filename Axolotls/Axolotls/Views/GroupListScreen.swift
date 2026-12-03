@@ -54,6 +54,8 @@ struct GroupListScreen: View {
             content
         }
         .navigationTitle(kind.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .searchable(text: $searchText, prompt: "Search by name")
         .onAppear {
             if needsReloadOnReturn {

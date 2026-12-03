@@ -23,7 +23,7 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .signedOut:
-                AuthFlowView()
+                SignedOutFlowView()
             case .signedIn:
                 NavigationStack {
                     ZStack {
@@ -38,16 +38,48 @@ struct RootView: View {
                             Text("Hi, \(session.profile?.displayName ?? "")!")
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
-                            InvitesView(
-                                pendingGroups: viewModel.pending,
-                                refreshPending: {
-                                    await viewModel.loadPending(for: session.userID)
-                                    groupsRefreshID += 1
-                                }
-                            )
+                            if (!viewModel.pending.isEmpty) {
+                                InvitesView(
+                                    pendingGroups: viewModel.pending,
+                                    refreshPending: {
+                                        await viewModel.loadPending(for: session.userID)
+                                        groupsRefreshID += 1
+                                    }
+                                )
+                            }
                             
+                            VStack(spacing: 2) {
+                                HStack {
+                                    Text("Your Groups")
+                                        .font(.headline.bold())
+                                        .foregroundStyle(.white)
+                                    Spacer()
+                                    NavigationLink("See All") {
+                                        GroupListScreen(kind: .current)
+                                    }
+                                    .foregroundStyle(coral)
+                                }
+                                .padding(.horizontal)
+
+                                GroupsView(refreshID: groupsRefreshID)
+                            }
+
+                            NavigationLink {
+                                GroupListScreen(kind: .archived)
+                            } label: {
+                                Label("Archive", systemImage: "archivebox")
+                                    .font(.title3.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.roundedRectangle)
+                            .controlSize(.extraLarge)
+                            .tint(.white)
+                            .padding(.horizontal)
+
                             HStack {
-                                NavigationLink("New Group") {
+                                NavigationLink("Create New Group") {
                                     NewGroupView()
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -56,7 +88,7 @@ struct RootView: View {
                                 .foregroundStyle(.black)
                                 .tint(coral)
                                 
-                                NavigationLink("Join Group") {
+                                NavigationLink("Join Group by Code") {
                                     JoinGroupView()
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -66,26 +98,10 @@ struct RootView: View {
                                 .tint(coral)
                             }
                             
-                            GroupsView(refreshID: groupsRefreshID)
-
-                            NavigationLink {
-                                GroupListScreen(kind: .archived)
-                            } label: {
-                                Label("Archive", systemImage: "archivebox")
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle)
-                            .controlSize(.large)
-                            .tint(.white)
-                            .padding(.horizontal, 20)
-
-                            Spacer(minLength: 0)
-
-                            HomeCaptureButton() // Part C: camera
+                            HomeCaptureButton()
 
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .task(id: session.userID) {
                             await viewModel.loadPending(for: session.userID)
                         }
