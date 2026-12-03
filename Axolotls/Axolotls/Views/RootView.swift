@@ -107,7 +107,7 @@ struct RootView: View {
                                 NavigationLink { SettingsView() } label: { Image(systemName: "person.circle") }
                             }
                             ToolbarItem(placement: .topBarLeading) {
-                                NavigationLink { FriendsView() } label: { Image(systemName: "person.2.badge.plus") }
+                                NavigationLink { FriendsView() } label: { Image(systemName: "figure.2.arms.open") }
                             }
                         }
                     }

@@ -10,7 +10,7 @@ import FirebaseFirestore
 
 @MainActor
 @Observable
-final class FriendsViewModel {
+final class AddFriendsViewModel {
     var pendingFriends: [UserProfile] = []
     var knownUsers: [UserProfile] = []
     
