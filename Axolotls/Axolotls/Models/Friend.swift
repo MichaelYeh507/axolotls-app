@@ -15,11 +15,13 @@ struct Friend: Codable, Identifiable {
     @DocumentID var id: String? // Firebase ID
     var userId1: String
     var userId2: String
+    var status: String?
     
     // MARK: Codable
     enum CodingKeys: String, CodingKey {
         case id
         case userId1 = "user_id1"
         case userId2 = "user_id2"
+        case status
     }
 }

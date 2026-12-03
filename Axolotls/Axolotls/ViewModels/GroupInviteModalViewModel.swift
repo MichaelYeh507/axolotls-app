@@ -38,6 +38,7 @@ final class GroupInviteModalViewModel {
                     Filter.whereField("user_id1", isEqualTo: curUserId),
                     Filter.whereField("user_id2", isEqualTo: curUserId)
                 ]))
+                .whereField("status", isEqualTo: "accepted")
                 .getDocuments()
             
             let friendsData = try friendsSnapshot.documents.map {
