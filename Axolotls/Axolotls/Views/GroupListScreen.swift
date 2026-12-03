@@ -39,6 +39,19 @@ struct GroupListScreen: View {
         Group.filter(allGroups, matching: searchText)
     }
 
+    private let memoryOrange = Color(red: 0.9921, green: 0.5882, blue: 0.5098) // theme coral, same as the home buttons
+
+    /// Archived groups whose anniversary is today (search applied).
+    private var visibleMemories: [Group] {
+        Group.onThisDay(visibleGroups)
+    }
+
+    /// Everything else, so a memory isn't listed twice.
+    private var visibleOthers: [Group] {
+        let memoryIDs = Set(visibleMemories.compactMap(\.id))
+        return visibleGroups.filter { !memoryIDs.contains($0.id ?? "") }
+    }
+
     var body: some View {
         let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
         let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
@@ -128,25 +141,34 @@ struct GroupListScreen: View {
         } else if visibleGroups.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            List(visibleGroups) { group in
-                NavigationLink {
-                    GroupDetailsView(group: group)
-                } label: {
-                    GroupRow(group: group, showsEndDate: kind == .archived)
-                }
-                .swipeActions(edge: .trailing) {
-                    if kind == .archived {
-                        Button("Leave", systemImage: "rectangle.portrait.and.arrow.right") {
-                            groupToLeave = group
+            List {
+                if kind == .archived && !visibleMemories.isEmpty {
+                    Section {
+                        ForEach(visibleMemories) { group in
+                            row(for: group)
                         }
-                        .tint(.red)
+                    } header: {
+                        Label("On This Day", systemImage: "clock.fill")
+                            .font(.headline)
+                            .foregroundStyle(memoryOrange)
+                            .textCase(nil)
                     }
-                }
-                .contextMenu {
-                    if kind == .archived {
-                        Button("Leave Group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            groupToLeave = group
+                    .listRowBackground(memoryOrange)
+                    .foregroundStyle(.black)
+
+                    Section {
+                        ForEach(visibleOthers) { group in
+                            row(for: group)
                         }
+                    } header: {
+                        Text("All Archived")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .textCase(nil)
+                    }
+                } else {
+                    ForEach(visibleGroups) { group in
+                        row(for: group)
                     }
                 }
             }
@@ -155,15 +177,57 @@ struct GroupListScreen: View {
     }
 }
 
+extension GroupListScreen {
+    @ViewBuilder
+    fileprivate func row(for group: Group) -> some View {
+        NavigationLink {
+            GroupDetailsView(group: group)
+        } label: {
+            GroupRow(
+                group: group,
+                showsEndDate: kind == .archived,
+                yearsAgo: kind == .archived ? group.yearsAgoToday() : nil
+            )
+        }
+        .swipeActions(edge: .trailing) {
+            if kind == .archived {
+                Button("Leave", systemImage: "rectangle.portrait.and.arrow.right") {
+                    groupToLeave = group
+                }
+                .tint(.red)
+            }
+        }
+        .contextMenu {
+            if kind == .archived {
+                Button("Leave Group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                    groupToLeave = group
+                }
+            }
+        }
+    }
+}
+
 /// One group in a list: name, description, and (for archived groups) when it ended.
 struct GroupRow: View {
     let group: Group
     var showsEndDate = false
+    /// Set when today is this group's anniversary; shows a "1 year ago" tag.
+    var yearsAgo: Int? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(group.name)
-                .font(.headline)
+            HStack {
+                Text(group.name)
+                    .font(.headline)
+                if let yearsAgo {
+                    Text(Group.yearsAgoText(yearsAgo))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(.white, in: Capsule())
+                }
+            }
             if !group.description.isEmpty {
                 Text(group.description)
                     .foregroundStyle(.secondary)

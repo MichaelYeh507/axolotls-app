@@ -5,6 +5,7 @@ struct RootView: View {
     @EnvironmentObject var session: AppSession
     @State private var viewModel = RootViewModel()
     @State private var groupsRefreshID = 0
+    @State private var memoriesToday = 0
 
     var body: some View {
         let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
@@ -61,7 +62,9 @@ struct RootView: View {
                                 }
                                 .padding(.horizontal)
 
-                                GroupsView(refreshID: groupsRefreshID)
+                                GroupsView(refreshID: groupsRefreshID) { count in
+                                    memoriesToday = count
+                                }
                             }
 
                             // Sized to the button row so the Archive button's edges line up with it
@@ -78,6 +81,23 @@ struct RootView: View {
                                 .buttonBorderShape(.roundedRectangle)
                                 .controlSize(.extraLarge)
                                 .tint(.white)
+                                .overlay(alignment: .topTrailing) {
+                                    // "On This Day" badge: groups that ended on this date in past years
+                                    if memoriesToday > 0 {
+                                        Label(
+                                            memoriesToday == 1 ? "1 memory today" : "\(memoriesToday) memories today",
+                                            systemImage: "clock.fill"
+                                        )
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(coral, in: Capsule())
+                                        .offset(x: 6, y: -10)
+                                        .allowsHitTesting(false)
+                                    }
+                                }
+                                .accessibilityHint(memoriesToday > 0 ? "\(memoriesToday) archived groups ended on this day in past years" : "")
 
                                 HStack {
                                     NavigationLink("Create New Group") {

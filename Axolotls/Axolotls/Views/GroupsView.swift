@@ -10,6 +10,8 @@ import SwiftUI
 struct GroupsView: View {
     var refreshID: Int
     var isFullScreen = false
+    /// Reports how many archived groups have their anniversary today (for the Archive badge).
+    var onMemoriesTodayChanged: (Int) -> Void = { _ in }
     
     @EnvironmentObject private var session: AppSession
     @State private var viewModel = GroupsViewModel()
@@ -30,13 +32,19 @@ struct GroupsView: View {
                     description: Text(errorMessage)
                 )
             } else if viewModel.currentGroups.isEmpty {
-                ContentUnavailableView {
-                    Label("No Groups Yet", systemImage: "person.3")
-                        .foregroundStyle(.white)
-                } description: {
+                // Custom instead of ContentUnavailableView, which hides its icon in the
+                // short 150pt home section.
+                VStack(spacing: 6) {
+                    Image(systemName: "person.3")
+                        .font(.system(size: 40))
+                    Text("No Groups Yet")
+                        .font(.title3.bold())
                     Text("Groups you join will appear here.")
-                        .foregroundStyle(.white)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
                 }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 // Archived groups live on the Archive page; most recently opened first.
                 List(viewModel.currentGroups) { group in
@@ -65,6 +73,7 @@ struct GroupsView: View {
         .onDisappear { needsReloadOnReturn = true }
         .task(id: "\(session.userID ?? "")-\(refreshID)-\(returnReloadID)") {
             await viewModel.loadGroups(for: session.userID)
+            onMemoriesTodayChanged(viewModel.onThisDayGroups.count)
             revealViewModel.check(viewModel.groups)
         }
         //reveal: restarts when a group's reveal date changes, not just its id

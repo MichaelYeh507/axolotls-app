@@ -28,6 +28,11 @@ final class GroupsViewModel {
         groups.filter { $0.isArchived() }.sorted { $0.revealAt > $1.revealAt }
     }
 
+    /// Archived groups that ended on this day in an earlier year.
+    var onThisDayGroups: [Group] {
+        Group.onThisDay(archivedGroups)
+    }
+
     static func sortedByRecency(_ groups: [Group], lastActivity: [String: Date]) -> [Group] {
         groups.sorted { a, b in
             let aDate = a.id.flatMap { lastActivity[$0] } ?? a.createdAt
