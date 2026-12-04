@@ -1,4 +1,3 @@
-
 import Foundation
 import Combine
 
@@ -13,6 +12,13 @@ final class SignInViewModel: ObservableObject {
     @Published private(set) var isWorking = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var infoMessage: String?
+
+
+    private let service: AccountServicing
+
+    init(service: AccountServicing = AccountService.shared) {
+        self.service = service
+    }
 
     var canSignIn: Bool {
         !email.trimmingCharacters(in: .whitespaces).isEmpty &&
@@ -30,7 +36,7 @@ final class SignInViewModel: ObservableObject {
         defer { isWorking = false }
 
         do {
-            try await AccountService.shared.signIn(
+            try await service.signIn(
                 email: email.trimmingCharacters(in: .whitespaces),
                 password: password
             )
@@ -56,7 +62,7 @@ final class SignInViewModel: ObservableObject {
         defer { isWorking = false }
 
         do {
-            try await AccountService.shared.sendPasswordReset(
+            try await service.sendPasswordReset(
                 email: trimmedEmail
             )
 

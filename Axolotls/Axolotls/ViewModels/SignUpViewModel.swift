@@ -1,4 +1,3 @@
-
 import Foundation
 import Combine
 
@@ -14,6 +13,13 @@ final class SignUpViewModel: ObservableObject {
 
     @Published private(set) var isWorking = false
     @Published private(set) var errorMessage: String?
+
+
+    private let service: AccountServicing
+
+    init(service: AccountServicing = AccountService.shared) {
+        self.service = service
+    }
 
     var canSubmit: Bool {
         !displayName.trimmingCharacters(in: .whitespaces).isEmpty &&
@@ -37,7 +43,7 @@ final class SignUpViewModel: ObservableObject {
         defer { isWorking = false }
 
         do {
-            try await AccountService.shared.signUp(
+            _ = try await service.signUp(
                 email: email.trimmingCharacters(in: .whitespaces),
                 password: password,
                 username: username.trimmingCharacters(in: .whitespaces),
