@@ -15,7 +15,7 @@ struct Membership: Codable {
     var role: String?
     var membershipStatus: String?
     var joinedAt: Date?
-    var lastOpenedAt: Date? = nil // when this user last opened the group; orders the home list
+    var lastOpened: Date? = nil
     
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
@@ -23,6 +23,6 @@ struct Membership: Codable {
         case role
         case membershipStatus = "membership_status"
         case joinedAt = "joined_at"
-        case lastOpenedAt = "last_opened_at"
+        case lastOpened = "last_opened"
     }
 }

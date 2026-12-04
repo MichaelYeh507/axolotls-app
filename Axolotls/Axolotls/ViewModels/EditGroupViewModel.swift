@@ -7,7 +7,6 @@
 
 import Foundation
 import Observation
-import FirebaseFirestore
 
 @Observable
 final class EditGroupViewModel {
@@ -22,17 +21,33 @@ final class EditGroupViewModel {
     
     var isSaving = false
     var errorMessage: String?
+
+    @ObservationIgnored
+    private let saveGroupOperation: (Group) throws -> Void
     
     var isValid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
     }
     
-    init(group: Group) {
+    init(
+        group: Group,
+        store: EditGroupStore? = nil,
+        saveGroup: ((Group) throws -> Void)? = nil
+    ) {
         self.group = group
         self.name = group.name
         self.description = group.description
         self.mode = group.mode
         self.revealAt = group.revealAt
+
+        if let saveGroup {
+            saveGroupOperation = saveGroup
+        } else {
+            let store = store ?? FirestoreEditGroupStore()
+            saveGroupOperation = { group in
+                try store.saveGroup(group)
+            }
+        }
     }
     
     @MainActor
@@ -56,10 +71,7 @@ final class EditGroupViewModel {
         )
         
         do {
-            try Firestore.app
-                .collection("groups")
-                .document(groupID)
-                .setData(from: updatedGroup, merge: true)
+            try saveGroupOperation(updatedGroup)
             
             isSaving = false
             return updatedGroup
@@ -69,4 +81,5 @@ final class EditGroupViewModel {
             return nil
         }
     }
+
 }

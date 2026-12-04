@@ -30,16 +30,18 @@ struct GroupsView: View {
                     "Unable to Load Groups",
                     systemImage: "exclamationmark.triangle",
                     description: Text(errorMessage)
-                )
+                ).foregroundStyle(.white)
             } else if viewModel.currentGroups.isEmpty {
                 // Custom instead of ContentUnavailableView, which hides its icon in the
                 // short 150pt home section.
                 VStack(spacing: 6) {
-                    Image(systemName: "person.3")
+                    Image(systemName: viewModel.groups.isEmpty ? "person.3" : "archivebox")
                         .font(.system(size: 40))
-                    Text("No Groups Yet")
+                    Text(viewModel.groups.isEmpty ? "No Groups Yet" : "No Current Groups")
                         .font(.title3.bold())
-                    Text("Groups you join will appear here.")
+                    Text(viewModel.groups.isEmpty
+                         ? "Groups you join will appear here."
+                         : "Your past groups are in the Archive.")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
                 }

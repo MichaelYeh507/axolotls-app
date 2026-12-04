@@ -26,19 +26,6 @@ struct ArchiveTests {
         #expect(Group.filter(groups, matching: "zzz").isEmpty)
     }
 
-    @Test func groupsSortByMostRecentlyOpened() {
-        let groups = [makeGroup(id: "a"), makeGroup(id: "b"), makeGroup(id: "c")]
-        let activity = [
-            "a": now.addingTimeInterval(-300),
-            "b": now,
-            "c": now.addingTimeInterval(-100),
-        ]
-
-        let sorted = GroupsViewModel.sortedByRecency(groups, lastActivity: activity)
-
-        #expect(sorted.map(\.id) == ["b", "c", "a"])
-    }
-
     @Test func viewModelSplitsCurrentAndArchived() {
         let viewModel = GroupsViewModel()
         viewModel.groups = [
@@ -53,7 +40,7 @@ struct ArchiveTests {
 
     @Test func membershipLastOpenedDefaultsToNil() {
         let membership = Membership(userId: "u", groupId: "g", role: nil, membershipStatus: nil, joinedAt: nil)
-        #expect(membership.lastOpenedAt == nil)
+        #expect(membership.lastOpened == nil)
     }
 
     private func makeGroup(id: String = "group-1", name: String = "Axolotls", revealAt: Date? = nil) -> Group {

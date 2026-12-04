@@ -6,45 +6,50 @@
 //
 import Foundation
 import Observation
-import FirebaseFirestore
 
 @MainActor
 @Observable
 final class GroupsViewModel {
     /// Every group the user is an active member of, current and archived.
     var groups: [Group] = []
-    /// Group ID -> when the user last opened it (falls back to when they joined).
-    var lastActivity: [String: Date] = [:]
     var isLoading = false
     var errorMessage: String?
+    private(set) var currentDate = Date()
 
-    /// Groups that haven't been archived yet, most recently opened first.
+    @ObservationIgnored
+    private let store: GroupsStore
+
+    init() {
+        store = FirestoreGroupsStore()
+    }
+
+    init(store: GroupsStore) {
+        self.store = store
+    }
+
+    var upcomingGroups: [Group] {
+        groups.filter { $0.revealAt > currentDate }
+    }
+
+    /// Groups that haven't been archived yet (in last-opened order).
     var currentGroups: [Group] {
-        Self.sortedByRecency(groups.filter { !$0.isArchived() }, lastActivity: lastActivity)
+        groups.filter { !$0.isArchived(at: currentDate) }
     }
 
     /// Groups whose event ended more than three days ago, most recently ended first.
     var archivedGroups: [Group] {
-        groups.filter { $0.isArchived() }.sorted { $0.revealAt > $1.revealAt }
+        groups.filter { $0.isArchived(at: currentDate) }.sorted { $0.revealAt > $1.revealAt }
     }
 
     /// Archived groups that ended on this day in an earlier year.
     var onThisDayGroups: [Group] {
-        Group.onThisDay(archivedGroups)
-    }
-
-    static func sortedByRecency(_ groups: [Group], lastActivity: [String: Date]) -> [Group] {
-        groups.sorted { a, b in
-            let aDate = a.id.flatMap { lastActivity[$0] } ?? a.createdAt
-            let bDate = b.id.flatMap { lastActivity[$0] } ?? b.createdAt
-            return aDate > bDate
-        }
+        Group.onThisDay(archivedGroups, on: currentDate)
     }
     
     func loadGroups(for userId: String?) async {
         guard let userId else {
             groups = []
-            lastActivity = [:]
+            currentDate = Date()
             isLoading = false
             errorMessage = nil
             return
@@ -54,49 +59,46 @@ final class GroupsViewModel {
         errorMessage = nil
         
         do {
-            // Find memberships with this user
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .getDocuments()
-
-            let memberships = try membershipSnapshot.documents.map {
-                try $0.data(as: Membership.self)
-            }
+            let memberships = try await store.fetchMemberships(userId: userId)
 
             let activeMemberships = memberships.filter { $0.membershipStatus == "active" }
+            let lastOpenedByGroupId = Dictionary(grouping: activeMemberships, by: \.groupId)
+                .compactMapValues { $0.compactMap(\.lastOpened).max() }
             let activeGroupIds = Array(Set(activeMemberships.map(\.groupId)))
-
-            var activity: [String: Date] = [:]
-            for membership in activeMemberships {
-                if let date = membership.lastOpenedAt ?? membership.joinedAt {
-                    activity[membership.groupId] = max(activity[membership.groupId] ?? date, date)
-                }
-            }
             
             // Find groups matching these memberships
-            groups = try await activeGroupIds.asyncMap { groupId in
-                let snapshot = try await Firestore.app
-                    .collection("groups")
-                    .document(groupId)
-                    .getDocument()
-
-                guard snapshot.exists else {
+            let groupsWithLastOpened = try await activeGroupIds.asyncMap { groupId -> (group: Group, lastOpened: Date?) in
+                guard let group = try await store.fetchGroup(id: groupId) else {
                     throw GroupsViewModelError.missingGroup(groupId)
                 }
 
-                return try snapshot.data(as: Group.self)
+                return (
+                    group: group,
+                    lastOpened: lastOpenedByGroupId[groupId]
+                )
             }
-            lastActivity = activity
+            groups = groupsWithLastOpened.sorted { lhs, rhs in
+                switch (lhs.lastOpened, rhs.lastOpened) {
+                case let (lhsDate?, rhsDate?) where lhsDate != rhsDate:
+                    return lhsDate > rhsDate
+                case (_?, nil):
+                    return true
+                case (nil, _?):
+                    return false
+                default:
+                    return lhs.group.name.localizedCaseInsensitiveCompare(rhs.group.name) == .orderedAscending
+                }
+            }.map(\.group)
+            currentDate = Date()
             isLoading = false
         } catch {
             groups = []
-            lastActivity = [:]
+            currentDate = Date()
             isLoading = false
             errorMessage = error.localizedDescription
         }
     }
-    
+
     private enum GroupsViewModelError: LocalizedError {
         case missingGroup(String)
     

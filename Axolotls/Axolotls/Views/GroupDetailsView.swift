@@ -43,6 +43,12 @@ struct GroupDetailsView: View {
                     Text(group.description)
                         .multilineTextAlignment(.leading)
 
+                    if let errorMessage = viewModel.lastOpenedErrorMessage {
+                        Text("Could not update the recent group order: \(errorMessage)")
+                            .font(.footnote)
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+
                     HStack {
                         Button("Invite People") {
                             invitePopup.toggle()
@@ -153,8 +159,10 @@ struct GroupDetailsView: View {
             }
             .foregroundStyle(.white)
             .task(id: session.userID) {
-                await viewModel.markOpened(groupId: group.id, userId: session.userID)
                 await viewModel.loadMembers(groupId: group.id, curUserId: session.userID)
+            }
+            .task(id: "\(session.userID ?? "")-\(group.id ?? "")") {
+                await viewModel.markOpened(groupId: group.id, userId: session.userID)
             }
             .task(id: group.revealAt) {
                 let wait = group.revealAt.timeIntervalSinceNow

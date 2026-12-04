@@ -5,12 +5,51 @@
 //  Created by Stephanie Reed on 11/7/26.
 //
 
-import FirebaseFirestore
+import Foundation
 
 @MainActor
 final class JoinGroupViewModel {
     var isSaving = false
     var errorMessage: String?
+
+    private let findGroupID: (String) async throws -> String?
+    private let membershipExists: (String, String) async throws -> Bool
+    private let addMembership: (Membership) throws -> Void
+
+    init() {
+        let store = FirestoreJoinGroupStore()
+        findGroupID = { joinCode in
+            try await store.findGroupID(joinCode: joinCode)
+        }
+        membershipExists = { userId, groupId in
+            try await store.membershipExists(userId: userId, groupId: groupId)
+        }
+        addMembership = { membership in
+            try store.addMembership(membership)
+        }
+    }
+
+    init(store: JoinGroupStore) {
+        findGroupID = { joinCode in
+            try await store.findGroupID(joinCode: joinCode)
+        }
+        membershipExists = { userId, groupId in
+            try await store.membershipExists(userId: userId, groupId: groupId)
+        }
+        addMembership = { membership in
+            try store.addMembership(membership)
+        }
+    }
+
+    init(
+        findGroupID: @escaping (String) async throws -> String?,
+        membershipExists: @escaping (String, String) async throws -> Bool,
+        addMembership: @escaping (Membership) throws -> Void
+    ) {
+        self.findGroupID = findGroupID
+        self.membershipExists = membershipExists
+        self.addMembership = addMembership
+    }
     
     func joinGroup(joinCode: String?, userId: String?) async -> Bool {
         guard let userId else {
@@ -26,26 +65,13 @@ final class JoinGroupViewModel {
         errorMessage = nil
         
         do {
-            let groupSnapshot = try await Firestore.app
-                .collection("groups")
-                .whereField("join_code", isEqualTo: joinCode)
-                .getDocuments()
-            
-            if groupSnapshot.documents.count == 0 {
+            guard let groupId = try await findGroupID(joinCode) else {
                 isSaving = false
                 errorMessage = "No group with this code was found."
                 return false
             }
             
-            let groupReference = groupSnapshot.documents[0]
-            
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .whereField("group_id", isEqualTo: groupReference.documentID)
-                .getDocuments()
-            
-            if membershipSnapshot.documents.count != 0 {
+            if try await membershipExists(userId, groupId) {
                 isSaving = false
                 errorMessage = "Already in this group"
                 return false
@@ -53,15 +79,13 @@ final class JoinGroupViewModel {
             
             let membership = Membership(
                 userId: userId,
-                groupId: groupReference.documentID,
+                groupId: groupId,
                 role: "member",
                 membershipStatus: "active",
                 joinedAt: Date()
             )
             
-            try Firestore.app
-                .collection("membership")
-                .addDocument(from: membership)
+            try addMembership(membership)
                 
             isSaving = false
             return true
@@ -71,4 +95,5 @@ final class JoinGroupViewModel {
             return false
         }
     }
+
 }
