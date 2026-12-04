@@ -10,6 +10,8 @@ import SwiftUI
 struct GroupsView: View {
     var refreshID: Int
     var isFullScreen = false
+    /// Reports how many archived groups have their anniversary today (for the Archive badge).
+    var onMemoriesTodayChanged: (Int) -> Void = { _ in }
     
     @EnvironmentObject private var session: AppSession
     @State private var viewModel = GroupsViewModel()
@@ -29,32 +31,29 @@ struct GroupsView: View {
                     systemImage: "exclamationmark.triangle",
                     description: Text(errorMessage)
                 ).foregroundStyle(.white)
-            } else if viewModel.upcomingGroups.isEmpty {
-                if viewModel.groups.isEmpty {
-                    ContentUnavailableView(
-                        "No Groups Yet",
-                        systemImage: "person.3",
-                        description: Text("Groups you join will appear here.")
-                    ).foregroundStyle(.white)
-                } else {
-                    ContentUnavailableView(
-                        "No Upcoming Groups",
-                        systemImage: "clock",
-                        description: Text("Groups disappear from this list after their reveal date.")
-                    ).foregroundStyle(.white)
+            } else if viewModel.currentGroups.isEmpty {
+                // Custom instead of ContentUnavailableView, which hides its icon in the
+                // short 150pt home section.
+                VStack(spacing: 6) {
+                    Image(systemName: viewModel.groups.isEmpty ? "person.3" : "archivebox")
+                        .font(.system(size: 40))
+                    Text(viewModel.groups.isEmpty ? "No Groups Yet" : "No Current Groups")
+                        .font(.title3.bold())
+                    Text(viewModel.groups.isEmpty
+                         ? "Groups you join will appear here."
+                         : "Your past groups are in the Archive.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
                 }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(viewModel.upcomingGroups) { group in
+                // Archived groups live on the Archive page; most recently opened first.
+                List(viewModel.currentGroups) { group in
                     NavigationLink {
                         GroupDetailsView(group: group)
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(group.name)
-                                .font(.headline)
-                            Text(group.description)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
+                        GroupRow(group: group)
                     }
                 }
                 .scrollContentBackground(.hidden)
@@ -76,6 +75,7 @@ struct GroupsView: View {
         .onDisappear { needsReloadOnReturn = true }
         .task(id: "\(session.userID ?? "")-\(refreshID)-\(returnReloadID)") {
             await viewModel.loadGroups(for: session.userID)
+            onMemoriesTodayChanged(viewModel.onThisDayGroups.count)
             revealViewModel.check(viewModel.groups)
         }
         //reveal: restarts when a group's reveal date changes, not just its id

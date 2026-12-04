@@ -269,7 +269,7 @@ struct GroupTests {
 
         #expect(didLeave == false)
         #expect(viewModel.isSaving == false)
-        #expect(viewModel.errorMessage == "The group was not found")
+        #expect(viewModel.leaveErrorMessage == "The group was not found")
     }
 
     @Test func asyncMapPreservesOrder() async throws {

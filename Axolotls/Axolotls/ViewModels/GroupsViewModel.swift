@@ -10,6 +10,7 @@ import Observation
 @MainActor
 @Observable
 final class GroupsViewModel {
+    /// Every group the user is an active member of, current and archived.
     var groups: [Group] = []
     var isLoading = false
     var errorMessage: String?
@@ -28,6 +29,21 @@ final class GroupsViewModel {
 
     var upcomingGroups: [Group] {
         groups.filter { $0.revealAt > currentDate }
+    }
+
+    /// Groups that haven't been archived yet (in last-opened order).
+    var currentGroups: [Group] {
+        groups.filter { !$0.isArchived(at: currentDate) }
+    }
+
+    /// Groups whose event ended more than three days ago, most recently ended first.
+    var archivedGroups: [Group] {
+        groups.filter { $0.isArchived(at: currentDate) }.sorted { $0.revealAt > $1.revealAt }
+    }
+
+    /// Archived groups that ended on this day in an earlier year.
+    var onThisDayGroups: [Group] {
+        Group.onThisDay(archivedGroups, on: currentDate)
     }
     
     func loadGroups(for userId: String?) async {
