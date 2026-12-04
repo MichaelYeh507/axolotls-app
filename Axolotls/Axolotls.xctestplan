@@ -1,0 +1,39 @@
+{
+  "configurations" : [
+    {
+      "id" : "99EAC1F4-90AD-41E0-A23F-481FE18F7E1D",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Axolotls.xcodeproj",
+      "identifier" : "B532F8FB309A6CFF00F414D2",
+      "name" : "Axolotls"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:Axolotls.xcodeproj",
+        "identifier" : "B532F908309A6D0200F414D2",
+        "name" : "AxolotlsTests"
+      }
+    },
+    {
+      "enabled" : false,
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:Axolotls.xcodeproj",
+        "identifier" : "B532F912309A6D0200F414D2",
+        "name" : "AxolotlsUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
