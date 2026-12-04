@@ -101,6 +101,7 @@ final class SettingsViewModel: ObservableObject {
             }
             message = "Profile saved."
         } catch {
+            print("Settings error:", error)
             errorMessage = error.localizedDescription
         }
     }
@@ -140,6 +141,7 @@ final class SettingsViewModel: ObservableObject {
             savedPrefs = toSave
             message = "Preferences saved."
         } catch {
+            print("Settings error:", error)
             prefs = savedPrefs          // switches go back to what's actually saved
             errorMessage = error.localizedDescription
         }
@@ -166,6 +168,7 @@ final class SettingsViewModel: ObservableObject {
             newEmail = ""
             message = "Check your new inbox for a verification link to finish the change."
         } catch {
+            print("Settings error:", error)
             errorMessage = error.localizedDescription
         }
     }
@@ -197,6 +200,7 @@ final class SettingsViewModel: ObservableObject {
             currentPassword = ""
             message = "Password updated."
         } catch {
+            print("Settings error:", error)
             errorMessage = error.localizedDescription
         }
     }
@@ -217,6 +221,7 @@ final class SettingsViewModel: ObservableObject {
             try await AccountService.shared.deleteAccount(currentPassword: currentPassword)
             didDeleteAccount = true   // the auth listener also returns the app to the signed-out screen
         } catch {
+            print("Settings error:", error)
             errorMessage = error.localizedDescription
         }
     }
@@ -227,6 +232,7 @@ final class SettingsViewModel: ObservableObject {
         do {
             try AccountService.shared.signOut()
         } catch {
+            print("Settings error:", error)
             errorMessage = error.localizedDescription
         }
     }
