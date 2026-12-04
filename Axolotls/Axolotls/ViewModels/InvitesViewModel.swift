@@ -5,8 +5,11 @@
 //  Created by Stephanie Reed on 11/7/26.
 //
 
+import Observation
 import FirebaseFirestore
 
+@MainActor
+@Observable
 final class InvitesViewModel {
     var isSaving = false
     var errorMessage: String?
