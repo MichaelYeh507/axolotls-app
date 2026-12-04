@@ -34,7 +34,7 @@ struct InviteDetailsPopup: View {
                             .foregroundStyle(PhotosTheme.coral)
 
                         VStack(spacing: 8) {
-                            Text(group.name)
+                            Text("You were invited to join: \(group.name)")
                                 .font(.title.bold())
                                 .multilineTextAlignment(.center)
                             Text(group.description)
