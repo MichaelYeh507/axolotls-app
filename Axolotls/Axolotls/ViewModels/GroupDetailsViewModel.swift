@@ -96,7 +96,7 @@ final class GroupDetailsViewModel {
             let didLeave = try await store.leaveGroup(groupId: groupId, userId: userId)
             if !didLeave {
                 isSaving = false
-                errorMessage = "The group was not found"
+                leaveErrorMessage = "The group was not found"
                 return false
             }
             

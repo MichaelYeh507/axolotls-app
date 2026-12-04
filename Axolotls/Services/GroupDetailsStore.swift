@@ -68,22 +68,30 @@ final class FirestoreGroupDetailsStore: GroupDetailsStore {
         print("SUCCESS: deleted the user")
 
         if curMember.role == "owner" {
-            print("SUCCESS: Identified the owner")
-            let otherMembershipsSnapshot = try await Firestore.app
+            // Remaining memberships (active members and pending invites)
+            let remainingSnapshot = try await Firestore.app
                 .collection("membership")
                 .whereField("group_id", isEqualTo: groupId)
-                .order(by: "joined_at", descending: false)
                 .getDocuments()
 
-            print("SUCCESS: found \(otherMembershipsSnapshot.documents.count) other members")
+            let remaining = remainingSnapshot.documents.compactMap { document in
+                (try? document.data(as: Membership.self)).map { (document, $0) }
+            }
 
-            if otherMembershipsSnapshot.documents.isEmpty {
-                try await Firestore.app.collection("groups").document(groupId).delete()
-                print("SUCCESS: deleted the group")
+            // The first person to join (earliest joined_at among *active* members) becomes owner,
+            // so a pending invitee is never made owner.
+            let nextOwner = remaining
+                .filter { $0.1.membershipStatus == "active" }
+                .min { ($0.1.joinedAt ?? .distantFuture) < ($1.1.joinedAt ?? .distantFuture) }
+
+            if let nextOwner {
+                try await nextOwner.0.reference.updateData(["role": "owner"])
             } else {
-                let oldestMember = otherMembershipsSnapshot.documents[0]
-                try await oldestMember.reference.updateData(["role": "owner"])
-                print("SUCCESS: made oldest member the owner")
+                // Nobody active is left: clear outstanding invites and remove the group
+                for document in remainingSnapshot.documents {
+                    try await document.reference.delete()
+                }
+                try await Firestore.app.collection("groups").document(groupId).delete()
             }
         }
 
