@@ -6,6 +6,7 @@ struct RootView: View {
     @State private var viewModel = RootViewModel()
     @State private var friendsViewModel = AddFriendsViewModel()
     @State private var groupsRefreshID = 0
+    @State private var memoriesToday = 0
 
     var body: some View {
         let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
@@ -56,45 +57,70 @@ struct RootView: View {
                                         .foregroundStyle(.white)
                                     Spacer()
                                     NavigationLink("See All") {
-                                        GroupsView(refreshID: groupsRefreshID, isFullScreen: true)
-                                            .background {
-                                                LinearGradient(
-                                                    colors: [PhotosTheme.darkPurple, PhotosTheme.mediumPurple],
-                                                    startPoint: .trailing,
-                                                    endPoint: .bottomLeading
-                                                )
-                                                .ignoresSafeArea()
-                                            }
-                                            .navigationTitle("Your Groups")
-                                            .navigationBarTitleDisplayMode(.inline)
-                                            .toolbarColorScheme(.dark, for: .navigationBar)
+                                        GroupListScreen(kind: .current)
                                     }
                                     .foregroundStyle(coral)
                                 }
                                 .padding(.horizontal)
 
-                                GroupsView(refreshID: groupsRefreshID)
+                                GroupsView(refreshID: groupsRefreshID) { count in
+                                    memoriesToday = count
+                                }
                             }
 
-                            HStack {
-                                NavigationLink("Create New Group") {
-                                    NewGroupView()
+                            // Sized to the button row so the Archive button's edges line up with it
+                            VStack(spacing: 12) {
+                                NavigationLink {
+                                    GroupListScreen(kind: .archived)
+                                } label: {
+                                    Label("Archive", systemImage: "archivebox")
+                                        .font(.title3.weight(.semibold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.bordered)
                                 .buttonBorderShape(.roundedRectangle)
-                                .controlSize(.large)
-                                .foregroundStyle(.black)
-                                .tint(coral)
+                                .controlSize(.extraLarge)
+                                .tint(.white)
+                                .overlay(alignment: .topTrailing) {
+                                    // "On This Day" badge: groups that ended on this date in past years
+                                    if memoriesToday > 0 {
+                                        Label(
+                                            memoriesToday == 1 ? "1 memory today" : "\(memoriesToday) memories today",
+                                            systemImage: "clock.fill"
+                                        )
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(coral, in: Capsule())
+                                        .offset(x: 6, y: -10)
+                                        .allowsHitTesting(false)
+                                    }
+                                }
+                                .accessibilityHint(memoriesToday > 0 ? "\(memoriesToday) archived groups ended on this day in past years" : "")
+
+                                HStack {
+                                    NavigationLink("Create New Group") {
+                                        NewGroupView()
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .buttonBorderShape(.roundedRectangle)
+                                    .controlSize(.large)
+                                    .foregroundStyle(.black)
+                                    .tint(coral)
                                 
-                                NavigationLink("Join Group by Code") {
-                                    JoinGroupView()
+                                    NavigationLink("Join Group by Code") {
+                                        JoinGroupView()
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .buttonBorderShape(.roundedRectangle)
+                                    .controlSize(.large)
+                                    .foregroundStyle(.black)
+                                    .tint(coral)
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .buttonBorderShape(.roundedRectangle)
-                                .controlSize(.large)
-                                .foregroundStyle(.black)
-                                .tint(coral)
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             
                             HomeCaptureButton()
 

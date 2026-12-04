@@ -6,7 +6,11 @@
 //
 
 import Foundation
+import Observation
+import FirebaseFirestore
 
+@MainActor
+@Observable
 final class InvitesViewModel {
     var isSaving = false
     var errorMessage: String?
