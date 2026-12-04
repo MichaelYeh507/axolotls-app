@@ -4,6 +4,44 @@ import Testing
 
 @MainActor
 struct JoinGroupViewModelTests {
+    @Test func defaultInitializerStartsIdle() {
+        let viewModel = JoinGroupViewModel()
+
+        #expect(!viewModel.isSaving)
+        #expect(viewModel.errorMessage == nil)
+    }
+
+    @Test func storeInitializerDelegatesJoinOperationsToStore() async {
+        var queriedCollections: [String] = []
+        var queriedFilters: [[FirestoreJoinGroupStore.QueryFilter]] = []
+        var addedMembership: Membership?
+        let store = FirestoreJoinGroupStore(
+            queryDocumentIDs: { collection, filters in
+                queriedCollections.append(collection)
+                queriedFilters.append(filters)
+                return collection == "groups" ? ["group-1"] : []
+            },
+            writeMembership: { addedMembership = $0 }
+        )
+        let viewModel = JoinGroupViewModel(store: store)
+
+        let didJoin = await viewModel.joinGroup(joinCode: "ABC234", userId: "user-1")
+
+        #expect(didJoin)
+        #expect(queriedCollections == ["groups", "membership"])
+        #expect(queriedFilters[0].first?.field == "join_code")
+        #expect(queriedFilters[0].first?.value == "ABC234")
+        #expect(queriedFilters[1].map(\.field) == ["user_id", "group_id"])
+        #expect(queriedFilters[1].map(\.value) == ["user-1", "group-1"])
+        #expect(addedMembership?.userId == "user-1")
+        #expect(addedMembership?.groupId == "group-1")
+        #expect(addedMembership?.role == "member")
+        #expect(addedMembership?.membershipStatus == "active")
+        #expect(addedMembership?.joinedAt != nil)
+        #expect(!viewModel.isSaving)
+        #expect(viewModel.errorMessage == nil)
+    }
+
     @Test func joinGroupRequiresSignedInUser() async {
         var lookupCalled = false
         let viewModel = makeViewModel(findGroupID: { _ in
