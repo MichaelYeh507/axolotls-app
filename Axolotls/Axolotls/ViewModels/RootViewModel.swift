@@ -4,8 +4,8 @@
 //
 //  Created by Stephanie Reed on 11/7/26.
 //
+import Foundation
 import Observation
-import FirebaseFirestore
 
 @MainActor
 @Observable
@@ -13,7 +13,18 @@ final class RootViewModel {
     var pending: [Group] = []
     var isLoading = false
     var errorMessage: String?
-    
+
+    @ObservationIgnored
+    private let store: GroupsStore
+
+    init() {
+        store = FirestoreGroupsStore()
+    }
+
+    init(store: GroupsStore) {
+        self.store = store
+    }
+
     func loadPending(for userId: String?) async {
         guard let userId else {
             pending = []
@@ -26,15 +37,7 @@ final class RootViewModel {
         errorMessage = nil
         
         do {
-            // Find memberships with this user
-            let membershipSnapshot = try await Firestore.app
-                .collection("membership")
-                .whereField("user_id", isEqualTo: userId)
-                .getDocuments()
-
-            let memberships = try membershipSnapshot.documents.map {
-                try $0.data(as: Membership.self)
-            }
+            let memberships = try await store.fetchMemberships(userId: userId)
 
             let pendingGroupIds = Array(Set(memberships
                 .filter { $0.membershipStatus == "pending" }
@@ -42,16 +45,10 @@ final class RootViewModel {
             
             // Find groups matching these memberships
             pending = try await pendingGroupIds.asyncMap { groupId in
-                let snapshot = try await Firestore.app
-                    .collection("groups")
-                    .document(groupId)
-                    .getDocument()
-
-                guard snapshot.exists else {
+                guard let group = try await store.fetchGroup(id: groupId) else {
                     throw RootViewModelError.missingGroup(groupId)
                 }
-
-                return try snapshot.data(as: Group.self)
+                return group
             }
             
             isLoading = false
