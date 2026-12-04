@@ -170,6 +170,20 @@ struct GroupPromptRuleTests {
                                          start.addingTimeInterval(5 * hour)])   // the last one ends at the reveal
     }
 
+    @Test func savedQuestsUseTheSprint3FieldNames() throws {
+        let quest = try #require(GroupPrompts.schedule(threeIdeas, for: makeEvent()).first)
+        let data = try JSONEncoder().encode(quest)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        #expect(Set(json.keys) == ["prompt", "checkable", "order", "starts_at", "ends_at", "source"])
+        #expect(json["source"] as? String == "gemini")
+
+        let decoded = try JSONDecoder().decode(Quest.self, from: data)
+        #expect(decoded.id == nil)      // the document ID isn't saved as a field
+        #expect(decoded.prompt == quest.prompt)
+        #expect(decoded.startsAt == quest.startsAt)
+    }
+
     @Test func scheduleLeavesOutWindowsAfterTheReveal() {
         let quests = GroupPrompts.schedule(threeIdeas, for: makeEvent(hours: 3))
         #expect(quests.map(\.id) == ["q_01", "q_02"])
@@ -206,6 +220,12 @@ struct GroupModeTests {
             #expect(prompts.allSatisfy { $0.count <= GroupPrompts.maxLength })
         }
         #expect(Set(GroupMode.allCases.map { BuiltInQuests.prompts(forMode: $0.rawValue) }).count == 5)
+    }
+
+    @Test func everyModeHasANameAndAnIcon() {
+        #expect(GroupMode.allCases.map(\.title) == ["Party", "Travel", "Wedding", "Birthday", "Reunion"])
+        #expect(GroupMode.allCases.map(\.systemImage) == ["party.popper", "airplane", "heart", "birthday.cake", "person.3"])
+        #expect(GroupMode.allCases.map(\.id) == GroupMode.allCases.map(\.rawValue))
     }
 
     @Test func editingAGroupWithNoModeSavesParty() {
@@ -362,6 +382,27 @@ struct GroupPromptServiceTests {
             await service.writePromptsForNewGroup(makeEvent(), waitingUpTo: 0.2)
         }
         #expect(elapsed < .seconds(2))
+    }
+
+    @Test func cancelledWaitStopsRightAway() async {
+        let writer = FakePromptWriter()
+        writer.delay = .seconds(5)
+        let service = GroupPromptService(writer: writer, store: FakeQuestStore())
+
+        let clock = ContinuousClock()
+        let elapsed = await clock.measure {
+            let wait = Task { await service.writePromptsForNewGroup(makeEvent(), waitingUpTo: 5) }
+            wait.cancel()
+            await wait.value
+        }
+        #expect(elapsed < .seconds(2))
+    }
+
+    @Test func errorsSayWhatWentWrong() {
+        #expect(GroupPromptError.missingGroupID.errorDescription == "The group has no ID yet, so its prompts can't be saved.")
+        #expect(GroupPromptError.emptyReply.errorDescription == "Gemini didn't send any prompts back.")
+        #expect(GroupPromptError.noUsablePrompts.errorDescription == "None of Gemini's prompts could be used.")
+        #expect(GroupPromptError.eventOver.errorDescription == "The event has already ended, so it doesn't need prompts.")
     }
 
     @Test func newGroupKeepsGoingWhenGeminiFails() async {

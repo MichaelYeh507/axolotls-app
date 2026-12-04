@@ -115,6 +115,19 @@ private final class FakeQuests: QuestProviding {
     func promptChoices(for group: Group, at date: Date) async -> [CameraQuest] { choices }
 }
 
+/// A clock a test can move forward. Not main-actor isolated, so the view model's
+/// `now` closure can read it.
+private final class MovableClock: @unchecked Sendable {
+    var date: Date
+    init(_ date: Date) { self.date = date }
+}
+
+/// A prompt source that only has the current prompt, to check the default choices.
+@MainActor
+private final class OnlyCurrentQuest: QuestProviding {
+    func currentQuest(for group: Group, at date: Date) async -> CameraQuest? { nil }
+}
+
 // MARK: - GroupPhoto
 
 @MainActor
@@ -468,12 +481,49 @@ struct CameraViewModelTests {
         #expect(viewModel.errorMessage != nil)
     }
 
+    @Test func sendAfterTheEventEndsIsRefused() async {
+        // The event ends while the photo is on the review screen.
+        let clock = MovableClock(now)
+        let uploader = FakeUploader()
+        let viewModel = CameraViewModel(group: makeGroup(revealAt: now.addingTimeInterval(60)),
+                                        photographerId: "u_michael", uploader: uploader,
+                                        quests: FakeQuests(nil), now: { clock.date })
+        viewModel.capturer = FakeCapturer(result: .success(makeImageData(width: 400, height: 300)))
+        await viewModel.capture()
+
+        clock.date = now.addingTimeInterval(120)
+        await viewModel.send()
+
+        #expect(uploader.calls.isEmpty)
+        #expect(viewModel.phase == .review)
+        #expect(viewModel.errorMessage == "This event has ended, so new photos can't be added.")
+    }
+
+    @Test func sendWithNothingToSendDoesNothing() async {
+        let uploader = FakeUploader()
+        let viewModel = makeViewModel(uploader: uploader)
+        await viewModel.send()      // still on the camera, no photo taken
+
+        #expect(uploader.calls.isEmpty)
+        #expect(viewModel.phase == .ready)
+    }
+
     @Test func libraryPhotoThatIsNotAnImageIsRejected() {
         let viewModel = makeViewModel()
         viewModel.accept(Data("not an image".utf8))
 
         #expect(viewModel.phase == .ready)
         #expect(viewModel.errorMessage != nil)
+    }
+
+    @Test func promptSourceWithoutChoicesOffersNoNewPrompt() async {
+        #expect(await OnlyCurrentQuest().promptChoices(for: makeGroup(), at: now).isEmpty)
+
+        let viewModel = CameraViewModel(group: makeGroup(), photographerId: "u_michael",
+                                        uploader: FakeUploader(), quests: OnlyCurrentQuest())
+        await viewModel.loadQuest()
+        #expect(viewModel.quest == nil)
+        #expect(!viewModel.canChangePrompt)
     }
 
     @Test func takeAnotherReturnsToTheCameraWithTheLatestPrompt() async {
