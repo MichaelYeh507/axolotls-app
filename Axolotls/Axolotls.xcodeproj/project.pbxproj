@@ -432,6 +432,7 @@
 				DEVELOPMENT_TEAM = Q9YZH2SNFJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Afterglow;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos for your groups. They stay hidden until each event ends.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -465,6 +466,7 @@
 				DEVELOPMENT_TEAM = Q9YZH2SNFJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Afterglow;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos for your groups. They stay hidden until each event ends.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
