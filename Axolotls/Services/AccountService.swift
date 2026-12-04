@@ -63,6 +63,7 @@ final class AccountService {
         let uid = result.user.uid
         do {
             let profile = UserProfile(
+                id: nil,
                 username: name,
                 displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines),
                 createdAt: Date(),
@@ -128,12 +129,12 @@ final class AccountService {
 
     func updateDisplayName(uid: String, to newName: String) async throws {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        try await users.document(uid).updateData(["display_name": trimmed])
+        try await users.document(uid).setData(["display_name": trimmed], merge: true)
     }
 
     func updateNotificationPreferences(uid: String, to prefs: NotificationPreferences) async throws {
         let data = try Firestore.Encoder().encode(prefs)
-        try await users.document(uid).updateData(["notification_preferences": data])
+        try await users.document(uid).setData(["notification_preferences": data], merge: true)
     }
 
     /// Atomically: claim the new username, release the old one, update the profile.

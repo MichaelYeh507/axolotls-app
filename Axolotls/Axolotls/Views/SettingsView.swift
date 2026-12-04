@@ -24,6 +24,24 @@ struct SettingsView: View {
             
             Form {
 
+                // MARK: - Status Messages
+
+                if let error = vm.errorMessage {
+                    Section {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                if let message = vm.message {
+                    Section {
+                        Text(message)
+                            .font(.footnote)
+                            .foregroundStyle(.green)
+                    }
+                }
+
                 // MARK: - Profile
 
                 Section {
@@ -133,25 +151,7 @@ struct SettingsView: View {
                     Text(
                         "Changing your email, changing your password, " +
                         "or deleting your account requires your current password."
-                    ).foregroundStyle(.white)
-                }
-
-                // MARK: - Status Messages
-
-                if let error = vm.errorMessage {
-                    Section {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-                }
-
-                if let message = vm.message {
-                    Section {
-                        Text(message)
-                            .font(.footnote)
-                            .foregroundStyle(.green)
-                    }
+                    )
                 }
 
                 // MARK: - Account Actions
