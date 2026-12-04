@@ -36,7 +36,6 @@ struct GroupFormView: View {
                     "When will this event end?",
                     selection: $revealAt,
                     displayedComponents: [.date, .hourAndMinute])
-                Text("[Image/Icon selection here]")
             }
         }
     }
