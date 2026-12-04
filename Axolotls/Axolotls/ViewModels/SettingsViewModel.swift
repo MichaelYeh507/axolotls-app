@@ -47,6 +47,13 @@ final class SettingsViewModel: ObservableObject {
     /// The toggle values that are known to be saved in Firestore.
     private var savedPrefs = NotificationPreferences()
 
+
+    private let service: AccountServicing
+
+    init(service: AccountServicing = AccountService.shared) {
+        self.service = service
+    }
+
     // MARK: - Load saved values into the form
 
     /// Copies the user's saved profile into the form fields.
@@ -94,10 +101,10 @@ final class SettingsViewModel: ObservableObject {
 
         do {
             if name != profile.displayName {
-                try await AccountService.shared.updateDisplayName(uid: uid, to: name)
+                try await service.updateDisplayName(uid: uid, to: name)
             }
             if AccountService.normalize(username) != profile.username {
-                try await AccountService.shared.changeUsername(uid: uid, from: profile.username, to: username)
+                try await service.changeUsername(uid: uid, from: profile.username, to: username)
             }
             message = "Profile saved."
         } catch {
@@ -137,7 +144,7 @@ final class SettingsViewModel: ObservableObject {
         )
 
         do {
-            try await AccountService.shared.updateNotificationPreferences(uid: uid, to: stored)
+            try await service.updateNotificationPreferences(uid: uid, to: stored)
             savedPrefs = toSave
             message = "Preferences saved."
         } catch {
@@ -161,7 +168,7 @@ final class SettingsViewModel: ObservableObject {
         }
 
         do {
-            try await AccountService.shared.requestEmailChange(
+            try await service.requestEmailChange(
                 currentPassword: currentPassword,
                 newEmail: newEmail.trimmingCharacters(in: .whitespacesAndNewlines)
             )
@@ -192,7 +199,7 @@ final class SettingsViewModel: ObservableObject {
         }
 
         do {
-            try await AccountService.shared.changePassword(
+            try await service.changePassword(
                 currentPassword: currentPassword,
                 newPassword: newPassword
             )
@@ -218,7 +225,7 @@ final class SettingsViewModel: ObservableObject {
         }
 
         do {
-            try await AccountService.shared.deleteAccount(currentPassword: currentPassword)
+            try await service.deleteAccount(currentPassword: currentPassword)
             didDeleteAccount = true   // the auth listener also returns the app to the signed-out screen
         } catch {
             print("Settings error:", error)
@@ -230,7 +237,7 @@ final class SettingsViewModel: ObservableObject {
 
     func signOut(session: AppSession) {
         do {
-            try AccountService.shared.signOut()
+            try service.signOut()
         } catch {
             print("Settings error:", error)
             errorMessage = error.localizedDescription

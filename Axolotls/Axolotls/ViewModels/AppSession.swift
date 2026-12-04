@@ -1,7 +1,5 @@
 import Foundation
 import Combine
-import FirebaseAuth
-import FirebaseFirestore
 
 /// The logged-in / logged-out state everyone else relies on.
 /// Inject once at the app root; read from any view with:
@@ -16,20 +14,32 @@ final class AppSession: ObservableObject {
     @Published private(set) var email: String?
     @Published private(set) var profile: UserProfile?
 
-    private var authHandle: AuthStateDidChangeListenerHandle?
-    private var profileListener: ListenerRegistration?
+    private let profiles: ProfileListening
+    private let accounts: AccountServicing
+    private let defaults: UserDefaults
+    private var stopObservingAuth: (() -> Void)?
+    private var stopListeningToProfile: (() -> Void)?
 
-    init() {
-        authHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            let uid = user?.uid
-            let email = user?.email
+    /// The defaults use Firebase, so `AppSession()` works exactly as before.
+    /// Tests pass fakes for all four.
+    init(
+        auth: SessionAuthProviding = FirebaseSessionAuth(),
+        profiles: ProfileListening = FirestoreProfileListener(),
+        accounts: AccountServicing = AccountService.shared,
+        defaults: UserDefaults = .standard
+    ) {
+        self.profiles = profiles
+        self.accounts = accounts
+        self.defaults = defaults
+        stopObservingAuth = auth.startObserving { [weak self] uid, email in
             Task { @MainActor in self?.handleAuthChange(uid: uid, email: email) }
         }
     }
 
-    private func handleAuthChange(uid: String?, email: String?) {
-        profileListener?.remove()
-        profileListener = nil
+    /// Internal (not private) so tests can drive it directly.
+    func handleAuthChange(uid: String?, email: String?) {
+        stopListeningToProfile?()
+        stopListeningToProfile = nil
 
         guard let uid else {
             userID = nil
@@ -42,19 +52,12 @@ final class AppSession: ObservableObject {
         userID = uid
         self.email = email
         state = .signedIn
-        UserDefaults.standard.set(true, forKey: "hasEverSignedIn")   // so logging out lands on Sign In
+        defaults.set(true, forKey: "hasEverSignedIn")   // so logging out lands on Sign In
 
         // Live-updates the profile so Settings and other screens always show current data.
-        profileListener = Firestore.app.collection("users").document(uid)
-            .addSnapshotListener { [weak self] snapshot, error in
-                if let error { print("Profile listener error:", error) }
-                let decoded: UserProfile? = {
-                    guard let snapshot, snapshot.exists else { return nil }
-                    do { return try snapshot.data(as: UserProfile.self) }
-                    catch { print("Profile decode failed:", error); return nil }
-                }()
-                Task { @MainActor in self?.profile = decoded }
-            }
+        stopListeningToProfile = profiles.listen(uid: uid) { [weak self] profile in
+            Task { @MainActor in self?.profile = profile }
+        }
     }
 
     /// Convenience for teammates who need a non-optional ID after sign-in.
@@ -64,6 +67,6 @@ final class AppSession: ObservableObject {
     }
 
     func signOut() {
-        try? AccountService.shared.signOut()
+        try? accounts.signOut()
     }
 }
