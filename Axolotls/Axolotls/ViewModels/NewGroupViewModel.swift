@@ -17,6 +17,10 @@ final class NewGroupViewModel {
     var isSaving = false
     var errorMessage: String?
 
+    /// The group just created, with its Firestore ID. Create Group passes it to
+    /// GroupPromptService so Gemini can write its photo prompts (Part C, Version 2).
+    private(set) var createdGroup: Group?
+
     @ObservationIgnored
     private let store: NewGroupStore
 
@@ -70,6 +74,16 @@ final class NewGroupViewModel {
             )
 
             try store.createMembership(membership)
+
+            createdGroup = Group(
+                id: groupId,
+                name: newGroup.name,
+                description: newGroup.description,
+                mode: newGroup.mode,
+                createdAt: newGroup.createdAt,
+                revealAt: newGroup.revealAt,
+                joinCode: newGroup.joinCode
+            )
 
             isSaving = false
             return true

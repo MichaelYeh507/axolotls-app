@@ -67,7 +67,7 @@ Field names in Firestore are `snake_case`. Swift properties are `camelCase`, map
 | `groups/{groupId}` (`name`, `description`, `mode`, `created_at`, `reveal_at`, `photo_count`) | `Group` | B (C adds 1 to `photo_count` per photo) |
 | `membership/{autoId}` (`user_id`, `group_id`, `role`, `membership_status`, `joined_at`) | `Membership` | B |
 | `groups/{groupId}/photos/{photoId}` (`photo_asset`, `group_id`, `photographer_id`, `captured_at`, `quest_id`, `quest_prompt`) | `GroupPhoto` | C |
-| `groups/{groupId}/quests/{questId}` (`prompt`, `checkable`, `order`, `starts_at`, `ends_at`, `source`) | `Quest` | Nothing yet (Gemini prompts are Version 2) |
+| `groups/{groupId}/quests/{questId}` (`prompt`, `checkable`, `order`, `starts_at`, `ends_at`, `source`) | `Quest` | C (Gemini writes them when a group is created, Version 2) |
 | Storage `groups/{groupId}/photos/{photoId}.jpg` | the image | C |
 
 A group's photos are revealed when `reveal_at` passes. That's also when the camera stops accepting new ones.
@@ -129,6 +129,55 @@ A failed send keeps the photo on screen so you can try again.
 | `Services/PhotoService.swift` | Upload and save; also reads photos back |
 | `Services/QuestService.swift`, `Models/Quest.swift` | Current prompt: group quests, then built-in prompts |
 | `Models/GroupPhoto.swift`, `Models/CaptureDestination.swift` | Photo record; which group a Home photo goes to |
+
+### Version 2: Gemini photo prompts
+
+When someone creates a group, Gemini writes photo prompts that fit the group's name,
+description and mode. Create Group shows "Writing photo prompts…" for a few seconds,
+then closes. Each prompt runs for 2 hours, like the built-in ones:
+
+- They're saved as `groups/{groupId}/quests/q_01`, `q_02`, … with `source: "gemini"`.
+  A group gets one prompt per 2 hours of the event, up to 8, and longer events repeat the list.
+- The Camera shows the prompt for the current 2 hours. Groups without Gemini prompts
+  (older groups, or if Gemini failed) still get the built-in prompts.
+- Prompts are optional, because testers asked "what if I don't want the prompt?"
+  The camera now says **Optional** and has two buttons:
+  - **New prompt** switches to another of the group's prompts, on this phone only.
+  - **Skip** hides the prompt, and the photo is saved without one.
+
+Gemini is called through Firebase AI Logic (`import FirebaseAILogic`), so no API key ships in the app.
+The model is `gemini-3.5-flash-lite`, the same one as the Sprint 3 demo.
+
+| File | What it is |
+|---|---|
+| `Models/GroupPrompts.swift` | The rules: how many prompts, the instructions sent to Gemini, cleaning up the reply, 2-hour windows, which prompt the Camera shows |
+| `Services/GroupPromptService.swift` | Calls Gemini and saves the prompts in one Firestore batch |
+| `Views/NewGroupView.swift` | Starts it after Create (waits at most 8 seconds; slower replies finish in the background) |
+| `ViewModels/CameraViewModel.swift`, `Views/Camera/CameraView.swift` | New prompt and Skip |
+| `AxolotlsTests/GroupPromptsTests.swift`, `PhotosTests.swift` | Unit tests with a fake Gemini and a fake Firestore (no network) |
+
+**One-time setup** (someone with access to the `afterglow-6099d` Firebase project):
+
+1. In the [Firebase console](https://console.firebase.google.com/), open the project and go to
+   **AI Services → AI Logic**. Click **Get started** and choose the **Gemini Developer API**.
+   The workflow turns on the APIs it needs. No Gemini API key goes in the app.
+2. That workflow also turns on **App Check** for AI Logic, so Gemini only answers apps that pass it.
+   Debug builds use App Check's debug provider (set up in `AxolotlsApp.swift`):
+   - Run the app once on your phone or Simulator.
+   - Find `App Check debug token: '…'` in the Xcode console and copy the token.
+   - In the Firebase console, go to **Security → App Check → Apps**, open the ⋮ menu next to the iOS app,
+     and choose **Manage debug tokens**. Add the token there.
+   - Each phone or Simulator needs its own token, and a new one after reinstalling the app.
+   - Don't commit tokens to GitHub.
+   - Release and TestFlight builds don't use the debug provider, so they get the built-in prompts
+     until App Attest is set up for the app in App Check. Run the demo from a Debug build.
+3. Xcode adds the `FirebaseAILogic` and `FirebaseAppCheck` packages the first time you open the
+   project. They're already in `project.pbxproj`, and they come from the same Firebase package as the others.
+
+**To see it work:** create a group. Then, in the Firebase console, open
+`groups/{groupId}/quests`, which should have `q_01`, `q_02`, …, and open the camera for that group.
+If Gemini fails, the Xcode console says "Gemini prompts for … weren't saved" with the reason,
+and the camera uses the built-in prompts.
 
 **For Part D (reveal + game):** `FirebasePhotoService().photos(inGroup:)` returns a group's
 `GroupPhoto`s, oldest first. `imageData(for:)` downloads one image (`UIImage(data:)` to show it).

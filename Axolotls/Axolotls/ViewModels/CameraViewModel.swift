@@ -7,6 +7,10 @@
 //  Retake goes from review back to ready. A failed send stays on review with
 //  an error, so the photo isn't lost and Send can be tapped again.
 //
+//  The prompt is optional (Sprint 5 user testing): "New prompt" swaps it for
+//  another of the group's prompts, and "Skip" hides it, so the photo is saved
+//  without one.
+//
 
 import Foundation
 import Observation
@@ -30,12 +34,15 @@ final class CameraViewModel {
 
     private(set) var phase: Phase = .ready
     private(set) var quest: CameraQuest?
+    /// The photographer tapped Skip: no prompt is shown or saved with the photo.
+    private(set) var isPromptHidden = false
     private(set) var reviewImage: UIImage?
     private(set) var sentCount = 0
     var errorMessage: String?
     var flashEnabled = false
 
     private var pendingJPEG: Data?
+    private var promptChoices: [CameraQuest] = []
     private let uploader: any PhotoUploading
     private let quests: any QuestProviding
     private let now: () -> Date
@@ -60,8 +67,38 @@ final class CameraViewModel {
     // MARK: Quest
 
     func loadQuest() async {
-        quest = await quests.currentQuest(for: group, at: now())
+        let date = now()
+        quest = await quests.currentQuest(for: group, at: date)
+        promptChoices = await quests.promptChoices(for: group, at: date)
     }
+
+    /// The prompt on screen and saved with the photo. Nil after Skip.
+    var shownQuest: CameraQuest? { isPromptHidden ? nil : quest }
+
+    /// "New prompt" shows when there's another prompt to switch to.
+    var canChangePrompt: Bool {
+        guard let current = shownQuest else { return false }
+        return promptChoices.contains { $0.prompt != current.prompt }
+    }
+
+    /// Swaps in the next of the group's prompts. Only on this phone: the rest of the
+    /// group keeps the scheduled one. The time left stays the same.
+    func newPrompt() {
+        guard let current = shownQuest else { return }
+        let others = promptChoices.filter { $0.prompt != current.prompt }
+        guard let fallback = others.first else { return }
+
+        var next = fallback
+        if let index = promptChoices.firstIndex(where: { $0.prompt == current.prompt }) {
+            let following = promptChoices[(index + 1) % promptChoices.count]
+            if following.prompt != current.prompt { next = following }
+        }
+        quest = CameraQuest(id: next.id, prompt: next.prompt, endsAt: current.endsAt, source: next.source)
+    }
+
+    func hidePrompt() { isPromptHidden = true }
+
+    func showPrompt() { isPromptHidden = false }
 
     // MARK: Taking a photo
 
@@ -116,7 +153,7 @@ final class CameraViewModel {
         errorMessage = nil
         do {
             _ = try await uploader.uploadPhoto(jpeg: jpeg, groupId: groupId, photographerId: photographerId,
-                                               quest: quest, capturedAt: now())
+                                               quest: shownQuest, capturedAt: now())
             pendingJPEG = nil
             reviewImage = nil
             sentCount += 1

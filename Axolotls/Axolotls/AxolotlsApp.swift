@@ -8,11 +8,18 @@
 
 import SwiftUI
 import FirebaseCore
+import FirebaseAppCheck
 
 
 class AppDelegate: NSObject, UIApplicationDelegate {
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+    #if DEBUG
+    // Gemini prompts (Firebase AI Logic) only answer apps that pass App Check.
+    // Debug builds print a token in the Xcode console ("App Check debug token: '…'");
+    // add it in Firebase console → App Check → Apps → ⋮ → Manage debug tokens. See the README.
+    AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+    #endif
     FirebaseApp.configure()
     FirebaseConfiguration.shared.setLoggerLevel(.debug)
 

@@ -339,8 +339,13 @@ struct CameraView: View {
                 iconPlaceholder            // keeps the name centered
             }
 
-            if let quest = viewModel.quest {
+            if let quest = viewModel.shownQuest {
                 QuestBanner(quest: quest)
+                if showsBackButton {          // camera only; on review the photo is already taken
+                    promptControls
+                }
+            } else if showsBackButton, viewModel.quest != nil {
+                pillButton("Show prompt", systemImage: "lightbulb") { viewModel.showPrompt() }
             }
         }
         .foregroundStyle(.white)
@@ -349,6 +354,30 @@ struct CameraView: View {
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity)
         .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
+    }
+
+    /// Prompts are optional: swap for another one, or skip it (Sprint 5 user testing).
+    private var promptControls: some View {
+        HStack(spacing: 8) {
+            if viewModel.canChangePrompt {
+                pillButton("New prompt", systemImage: "arrow.triangle.2.circlepath") { viewModel.newPrompt() }
+                    .accessibilityHint("Shows a different photo prompt")
+            }
+            pillButton("Skip", systemImage: "xmark") { viewModel.hidePrompt() }
+                .accessibilityHint("Hides the prompt. Your photo is saved without one.")
+        }
+    }
+
+    private func pillButton(_ title: String, systemImage: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.35), in: Capsule())
+        }
+        .foregroundStyle(.white)
     }
 
     /// The rounded card the Figma camera sits in, inset from the gradient background.
@@ -441,6 +470,7 @@ struct CameraView: View {
 // MARK: - Quest prompt
 
 /// "Take a photo with the tallest person in the room" + time left, as on the Figma camera.
+/// Marked optional, since testers thought they had to follow it.
 private struct QuestBanner: View {
     let quest: CameraQuest
 
@@ -450,7 +480,7 @@ private struct QuestBanner: View {
                 Text(quest.prompt)
                     .font(.title3.bold())
                     .multilineTextAlignment(.center)
-                Text(quest.timeLeftText(from: context.date))
+                Text("Optional · \(quest.timeLeftText(from: context.date))")
                     .font(.caption.weight(.medium))
                     .opacity(0.85)
             }
@@ -458,6 +488,6 @@ private struct QuestBanner: View {
             .padding(.horizontal, 24)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Current quest: \(quest.prompt)")
+        .accessibilityLabel("Optional photo prompt: \(quest.prompt)")
     }
 }

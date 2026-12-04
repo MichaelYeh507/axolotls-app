@@ -6,9 +6,11 @@
 //  ("Take a photo with the tallest person in the room").
 //
 //  Two sources:
-//    • groups/{groupId}/quests/{questId}: written for a group (Gemini prompts are
-//      Version 2, so nothing writes these yet; add one in the console to test).
-//    • BuiltInQuests: a fixed list in the app, so every group has a prompt in Version 1.
+//    • groups/{groupId}/quests/{questId}: written for a group. In Version 2, Gemini
+//      writes these when the group is created (GroupPrompts, GroupPromptService).
+//      You can also add one by hand in the console to test. If two quests overlap,
+//      the lower `order` wins, so give a hand-added one order 0 to see it over Gemini's.
+//    • BuiltInQuests: a fixed list in the app, used when a group has no quests.
 //
 
 import Foundation

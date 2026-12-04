@@ -10,6 +10,8 @@
 		B532F940309AC25500F414D2 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = B532F93F309AC25500F414D2 /* FirebaseFirestore */; };
 		B5999B96309AD15700CB7899 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = B5999B95309AD15700CB7899 /* FirebaseAuth */; };
 		CA11E7A0309B1000000C0001 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = CA11E7A0309B1000000C0002 /* FirebaseStorage */; };
+		CA11E7A0309B1000000C0003 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = CA11E7A0309B1000000C0004 /* FirebaseAILogic */; };
+		CA11E7A0309B1000000C0005 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = CA11E7A0309B1000000C0006 /* FirebaseAppCheck */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +68,8 @@
 				B532F940309AC25500F414D2 /* FirebaseFirestore in Frameworks */,
 				B5999B96309AD15700CB7899 /* FirebaseAuth in Frameworks */,
 				CA11E7A0309B1000000C0001 /* FirebaseStorage in Frameworks */,
+				CA11E7A0309B1000000C0003 /* FirebaseAILogic in Frameworks */,
+				CA11E7A0309B1000000C0005 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +143,8 @@
 				B532F93F309AC25500F414D2 /* FirebaseFirestore */,
 				B5999B95309AD15700CB7899 /* FirebaseAuth */,
 				CA11E7A0309B1000000C0002 /* FirebaseStorage */,
+				CA11E7A0309B1000000C0004 /* FirebaseAILogic */,
+				CA11E7A0309B1000000C0006 /* FirebaseAppCheck */,
 			);
 			productName = Axolotls;
 			productReference = B532F8FC309A6CFF00F414D2 /* Axolotls.app */;
@@ -637,6 +643,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B532F93E309AC25500F414D2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseStorage;
+		};
+		CA11E7A0309B1000000C0004 /* FirebaseAILogic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B532F93E309AC25500F414D2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAILogic;
+		};
+		CA11E7A0309B1000000C0006 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B532F93E309AC25500F414D2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -102,8 +102,13 @@ private final class FakeUploader: PhotoUploading {
 @MainActor
 private final class FakeQuests: QuestProviding {
     var quest: CameraQuest?
-    init(_ quest: CameraQuest?) { self.quest = quest }
+    var choices: [CameraQuest]
+    init(_ quest: CameraQuest?, choices: [CameraQuest] = []) {
+        self.quest = quest
+        self.choices = choices
+    }
     func currentQuest(for group: Group, at date: Date) async -> CameraQuest? { quest }
+    func promptChoices(for group: Group, at date: Date) async -> [CameraQuest] { choices }
 }
 
 // MARK: - GroupPhoto
@@ -478,5 +483,87 @@ struct CameraViewModelTests {
 
         #expect(viewModel.phase == .ready)
         #expect(viewModel.quest == next)
+    }
+
+    // MARK: Optional prompts (Version 2, from Sprint 5 user testing)
+
+    private var dance: CameraQuest {
+        CameraQuest(id: "q_01", prompt: "Snap the best dance move", endsAt: start, source: .group)
+    }
+    private var tartan: CameraQuest {
+        CameraQuest(id: "q_02", prompt: "Take a photo of someone in tartan", endsAt: start, source: .group)
+    }
+
+    @Test func newPromptStepsThroughTheGroupsPromptsAndKeepsTheTimeLeft() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue, choices: [dance, statue, tartan]))
+        await viewModel.loadQuest()
+        #expect(viewModel.canChangePrompt)
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == tartan.prompt)
+        #expect(viewModel.quest?.id == "q_02")
+        #expect(viewModel.quest?.endsAt == statue.endsAt)
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == dance.prompt)
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == statue.prompt)
+    }
+
+    @Test func newPromptNeedsAnotherPromptToSwitchTo() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue, choices: [statue]))
+        await viewModel.loadQuest()
+
+        #expect(!viewModel.canChangePrompt)
+        viewModel.newPrompt()
+        #expect(viewModel.quest == statue)
+    }
+
+    @Test func promptNotInTheListSwitchesToTheFirstChoice() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue, choices: [dance, tartan]))
+        await viewModel.loadQuest()
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == dance.prompt)
+    }
+
+    @Test func swappedPromptIsSavedWithThePhoto() async throws {
+        let uploader = FakeUploader()
+        let viewModel = makeViewModel(uploader: uploader, quests: FakeQuests(statue, choices: [statue, tartan]))
+        await viewModel.loadQuest()
+        viewModel.newPrompt()
+        await viewModel.capture()
+        await viewModel.send()
+
+        let call = try #require(uploader.calls.first)
+        #expect(call.quest?.id == "q_02")
+        #expect(call.quest?.prompt == tartan.prompt)
+    }
+
+    @Test func skippedPromptIsHiddenAndNotSavedWithThePhoto() async throws {
+        let uploader = FakeUploader()
+        let viewModel = makeViewModel(uploader: uploader, quests: FakeQuests(statue, choices: [statue, tartan]))
+        await viewModel.loadQuest()
+
+        viewModel.hidePrompt()
+        #expect(viewModel.isPromptHidden)
+        #expect(viewModel.shownQuest == nil)
+        #expect(!viewModel.canChangePrompt)
+
+        await viewModel.capture()
+        await viewModel.send()
+        let call = try #require(uploader.calls.first)
+        #expect(call.quest == nil)
+    }
+
+    @Test func showPromptBringsItBack() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue))
+        await viewModel.loadQuest()
+        viewModel.hidePrompt()
+        viewModel.showPrompt()
+
+        #expect(!viewModel.isPromptHidden)
+        #expect(viewModel.shownQuest == statue)
     }
 }
