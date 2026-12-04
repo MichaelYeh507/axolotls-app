@@ -4,6 +4,7 @@ import Combine
 struct RootView: View {
     @EnvironmentObject var session: AppSession
     @State private var viewModel = RootViewModel()
+    @State private var friendsViewModel = AddFriendsViewModel()
     @State private var groupsRefreshID = 0
     @State private var memoriesToday = 0
 
@@ -127,10 +128,24 @@ struct RootView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .task(id: session.userID) {
                             await viewModel.loadPending(for: session.userID)
+                            await friendsViewModel.loadPending(for: session.userID)
                         }
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 NavigationLink { SettingsView() } label: { Image(systemName: "person.circle") }
+                            }
+                            ToolbarItem(placement: .topBarLeading) {
+                                NavigationLink { FriendsView() } label: {
+                                    Image(systemName: "figure.2.arms.open")
+                                        .overlay(alignment: .topTrailing) {
+                                            if (!friendsViewModel.isLoadingPending && !friendsViewModel.pendingFriends.isEmpty) {
+                                                Circle()
+                                                    .fill(.red)
+                                                    .frame(width: 10, height: 10)
+                                                    .offset(x: 1, y: -3)
+                                            }
+                                        }
+                                }
                             }
                         }
                     }
