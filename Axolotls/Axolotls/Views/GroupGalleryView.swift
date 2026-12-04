@@ -32,7 +32,7 @@ struct GroupGalleryView: View {
                 await viewModel.waitForReveal()
             }
             .fullScreenCover(item: $selectedPhoto) { photo in
-                GroupPhotoViewer(photo: photo, viewModel: viewModel)
+                GroupPhotoViewer(photos: viewModel.photos, startingAt: photo, viewModel: viewModel)
             }
     }
 
@@ -103,34 +103,51 @@ struct GroupGalleryView: View {
     }
 }
 
-//full screen view of one photo, opened by tapping it in the gallery
+/// "3 of 12" above the full-screen photo. Nil if the photo isn't in the list.
+enum PhotoPosition {
+    static func text(for id: String?, in photos: [GroupPhoto]) -> String? {
+        guard let index = photos.firstIndex(where: { $0.id == id }) else { return nil }
+        return "\(index + 1) of \(photos.count)"
+    }
+}
+
+// Full-screen photos, opened by tapping one in the gallery. Swipe left or right for the
+// rest of the group's photos (Part C, Version 2, from Sprint 5 user testing).
 private struct GroupPhotoViewer: View {
-    let photo: GroupPhoto
+    let photos: [GroupPhoto]
     let viewModel: GroupGalleryViewModel
 
     @Environment(\.dismiss) private var dismiss
-    @State private var fullImage: UIImage?
-    @State private var didFinishLoading = false
+    @State private var currentID: String?
 
-    private var displayedImage: UIImage? {
-        fullImage ?? photo.id.flatMap { viewModel.thumbnails[$0] }
+    init(photos: [GroupPhoto], startingAt photo: GroupPhoto, viewModel: GroupGalleryViewModel) {
+        self.photos = photos
+        self.viewModel = viewModel
+        _currentID = State(initialValue: photo.id)
     }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let image = displayedImage {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if didFinishLoading {
-                Text("Unable to load this photo")
+            TabView(selection: $currentID) {
+                ForEach(photos) { photo in
+                    GroupPhotoPage(photo: photo, viewModel: viewModel)
+                        .tag(photo.id)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
+        .overlay(alignment: .top) {
+            if let position = PhotoPosition.text(for: currentID, in: photos) {
+                Text(position)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
-            } else {
-                ProgressView()
-                    .tint(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.4), in: Capsule())
+                    .padding(.top, 20)
+                    .accessibilityLabel("Photo \(position)")
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -145,8 +162,57 @@ private struct GroupPhotoViewer: View {
             }
             .accessibilityLabel("Close")
         }
+    }
+}
+
+// One photo in the viewer. Shows the thumbnail until the full image has loaded,
+// and the prompt it was taken for, if any.
+private struct GroupPhotoPage: View {
+    let photo: GroupPhoto
+    let viewModel: GroupGalleryViewModel
+
+    @State private var fullImage: UIImage?
+    @State private var didFinishLoading = false
+
+    private var displayedImage: UIImage? {
+        fullImage ?? photo.id.flatMap { viewModel.thumbnails[$0] }
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black
+
+            if let image = displayedImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if didFinishLoading {
+                Text("Unable to load this photo")
+                    .foregroundStyle(.white)
+            } else {
+                ProgressView()
+                    .tint(.white)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let prompt = photo.questPrompt, !prompt.isEmpty {
+                Label(prompt, systemImage: "lightbulb")
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.5), in: Capsule())
+                    .padding(.horizontal)
+                    .padding(.bottom, 24)
+                    .accessibilityLabel("Photo prompt: \(prompt)")
+            }
+        }
         .task {
-            fullImage = await viewModel.fullImage(for: photo)
+            // Runs again when you swipe back to this photo: keep the image already loaded.
+            if fullImage == nil, let image = await viewModel.fullImage(for: photo) {
+                fullImage = image
+            }
             didFinishLoading = true
         }
     }

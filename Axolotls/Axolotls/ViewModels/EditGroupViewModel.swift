@@ -37,7 +37,9 @@ final class EditGroupViewModel {
         self.group = group
         self.name = group.name
         self.description = group.description
-        self.mode = group.mode
+        // Groups from before modes may have none saved; the picker shows them as Party,
+        // so save Party too. Known modes (including the playground's "vacation") stay as they are.
+        self.mode = GroupMode(stored: group.mode) == nil ? GroupMode.party.rawValue : group.mode
         self.revealAt = group.revealAt
 
         if let saveGroup {

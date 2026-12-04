@@ -108,8 +108,9 @@ Photos can be taken from two places:
 
 The Camera screen shows the group's name and its current **quest prompt**, with the time left
 on it. It uses the group's active quest from `groups/{id}/quests` if there is one. Otherwise it
-uses a built-in prompt that changes every 2 hours. The built-in prompts come in party, vacation
-and general sets, chosen by the group's `mode`. They're shuffled per group with a stable hash,
+uses a built-in prompt that changes every 2 hours. The built-in prompts come in a set for each
+mode (party, travel, wedding, birthday, reunion), plus a general set for groups with no mode.
+They're shuffled per group with a stable hash,
 so everyone in a group sees the same prompt at the same time.
 
 After a shot you can **Retake** or **Send**. Sending does three things:
@@ -130,7 +131,7 @@ A failed send keeps the photo on screen so you can try again.
 | `Services/QuestService.swift`, `Models/Quest.swift` | Current prompt: group quests, then built-in prompts |
 | `Models/GroupPhoto.swift`, `Models/CaptureDestination.swift` | Photo record; which group a Home photo goes to |
 
-### Version 2: Gemini photo prompts
+### Version 2: Photos & Prompts (Gemini prompts, modes, swiping)
 
 When someone creates a group, Gemini writes photo prompts that fit the group's name,
 description and mode. Create Group shows "Writing photo prompts…" for a few seconds,
@@ -144,6 +145,13 @@ then closes. Each prompt runs for 2 hours, like the built-in ones:
   The camera now says **Optional** and has two buttons:
   - **New prompt** switches to another of the group's prompts, on this phone only.
   - **Skip** hides the prompt, and the photo is saved without one.
+- **Five modes.** Create and Edit Group pick Party, Travel, Wedding, Birthday or Reunion instead of
+  the old Travel switch, because testers didn't know what Travel mode did. Each mode has a one-line
+  description, and the form says the mode decides the prompts. Gemini's instructions and the
+  built-in prompts both follow the mode. Changing the mode later doesn't rewrite Gemini prompts
+  that are already saved.
+- **Swipe through photos.** After the reveal, tapping a photo opens it full screen. Swipe left or
+  right for the group's other photos. It shows "3 of 12" and the prompt the photo was taken for.
 
 Gemini is called through Firebase AI Logic (`import FirebaseAILogic`), so no API key ships in the app.
 The model is `gemini-3.5-flash-lite`, the same one as the Sprint 3 demo.
@@ -154,6 +162,8 @@ The model is `gemini-3.5-flash-lite`, the same one as the Sprint 3 demo.
 | `Services/GroupPromptService.swift` | Calls Gemini and saves the prompts in one Firestore batch |
 | `Views/NewGroupView.swift` | Starts it after Create (waits at most 8 seconds; slower replies finish in the background) |
 | `ViewModels/CameraViewModel.swift`, `Views/Camera/CameraView.swift` | New prompt and Skip |
+| `Models/GroupMode.swift`, `Views/GroupFormView.swift` | The five modes, their descriptions, and the picker on Create and Edit Group |
+| `Views/GroupGalleryView.swift` | Full-screen photos you can swipe through |
 | `AxolotlsTests/GroupPromptsTests.swift`, `PhotosTests.swift` | Unit tests with a fake Gemini and a fake Firestore (no network) |
 
 **One-time setup** (someone with access to the `afterglow-6099d` Firebase project):

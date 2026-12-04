@@ -24,14 +24,32 @@ struct GroupFormView: View {
                     .lineLimit(3...6)
             }
             
+            // Part C, Version 2: five modes instead of the Travel switch (Sprint 5 user testing).
+            Section {
+                Picker("Mode", selection: modeSelection) {
+                    ForEach(GroupMode.allCases) { option in
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.title)
+                                Text(option.blurb)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: option.systemImage)
+                        }
+                        .tag(option)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("Mode")
+            } footer: {
+                Text("The mode decides what kind of photo prompts your group gets.")
+            }
+
             Section("Details") {
-                Toggle(
-                    "Travel mode",
-                    isOn: Binding(
-                        get: { mode == "travel" },
-                        set: { mode = $0 ? "travel" : "party" }
-                    )
-                )
                 DatePicker(
                     "When will this event end?",
                     selection: $revealAt,
@@ -39,5 +57,13 @@ struct GroupFormView: View {
                 Text("[Image/Icon selection here]")
             }
         }
+    }
+
+    /// Groups saved before modes (or with no mode) show as Party until one is picked.
+    private var modeSelection: Binding<GroupMode> {
+        Binding(
+            get: { GroupMode(stored: mode) ?? .party },
+            set: { mode = $0.rawValue }
+        )
     }
 }

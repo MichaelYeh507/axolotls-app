@@ -124,6 +124,13 @@ struct GroupPromptRuleTests {
         #expect(text.contains("Write 1 prompt for this event"))
     }
 
+    @Test(arguments: [("wedding", "This is a wedding"), ("birthday", "This is a birthday"),
+                      ("reunion", "This is a reunion")])
+    func newModesGetTheirOwnInstructions(mode: String, expected: String) {
+        let text = GroupPrompts.instructions(name: "Saturday", description: "", mode: mode, count: 3)
+        #expect(text.contains(expected))
+    }
+
     @Test func travelGroupsGetTripPrompts() {
         let text = GroupPrompts.instructions(name: "Pittsburgh Weekend", description: "", mode: "travel", count: 2)
         #expect(text.contains("This is a trip"))
@@ -167,6 +174,45 @@ struct GroupPromptRuleTests {
         let quests = GroupPrompts.schedule(threeIdeas, for: makeEvent(hours: 3))
         #expect(quests.map(\.id) == ["q_01", "q_02"])
         #expect(quests.last?.endsAt == start.addingTimeInterval(3 * hour))
+    }
+}
+
+// MARK: - Modes
+
+@MainActor
+@Suite("Group modes")
+struct GroupModeTests {
+    @Test func savedModesAreRecognized() {
+        #expect(GroupMode(stored: "party") == .party)
+        #expect(GroupMode(stored: "Travel") == .travel)
+        #expect(GroupMode(stored: "vacation") == .travel)     // Sprint 3 playground groups
+        #expect(GroupMode(stored: " wedding ") == .wedding)
+        #expect(GroupMode(stored: "birthday") == .birthday)
+        #expect(GroupMode(stored: "reunion") == .reunion)
+        #expect(GroupMode(stored: "") == nil)
+    }
+
+    @Test func pickingAModeSavesItsName() {
+        #expect(GroupMode.allCases.map(\.rawValue) == ["party", "travel", "wedding", "birthday", "reunion"])
+        #expect(GroupMode.allCases.allSatisfy { GroupMode(stored: $0.rawValue) == $0 })
+    }
+
+    @Test func everyModeHasADescriptionAndItsOwnPrompts() {
+        for mode in GroupMode.allCases {
+            #expect(!mode.blurb.isEmpty)
+            let prompts = BuiltInQuests.prompts(forMode: mode.rawValue)
+            #expect(prompts.count == 12)
+            #expect(Set(prompts).count == prompts.count)
+            #expect(prompts.allSatisfy { $0.count <= GroupPrompts.maxLength })
+        }
+        #expect(Set(GroupMode.allCases.map { BuiltInQuests.prompts(forMode: $0.rawValue) }).count == 5)
+    }
+
+    @Test func editingAGroupWithNoModeSavesParty() {
+        // Edit Group shows Party for a group with no mode, so it should save Party too.
+        #expect(EditGroupViewModel(group: makeEvent(mode: ""), saveGroup: { _ in }).mode == "party")
+        #expect(EditGroupViewModel(group: makeEvent(mode: "vacation"), saveGroup: { _ in }).mode == "vacation")
+        #expect(EditGroupViewModel(group: makeEvent(mode: "wedding"), saveGroup: { _ in }).mode == "wedding")
     }
 }
 
@@ -355,5 +401,26 @@ struct NewGroupPromptTests {
         let viewModel = NewGroupViewModel(store: FakeNewGroupStore(), joinCodeGenerator: { _ in "ABC234" })
         #expect(!(await viewModel.createGroup(for: nil)))
         #expect(viewModel.createdGroup == nil)
+    }
+}
+
+// MARK: - Swiping through revealed photos
+
+@MainActor
+@Suite("Photo viewer")
+struct PhotoViewerTests {
+    private let photos = ["p1", "p2", "p3"].map {
+        GroupPhoto(id: $0, photoAsset: "groups/g_tartan/photos/\($0).jpg", groupId: "g_tartan",
+                   photographerId: "u_michael", capturedAt: start)
+    }
+
+    @Test func showsWhereYouAreInTheAlbum() {
+        #expect(PhotoPosition.text(for: "p1", in: photos) == "1 of 3")
+        #expect(PhotoPosition.text(for: "p3", in: photos) == "3 of 3")
+    }
+
+    @Test func unknownPhotoShowsNoPosition() {
+        #expect(PhotoPosition.text(for: "p9", in: photos) == nil)
+        #expect(PhotoPosition.text(for: nil, in: photos) == nil)
     }
 }

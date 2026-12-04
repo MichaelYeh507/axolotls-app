@@ -67,6 +67,12 @@ enum GroupPrompts {
             style = "This is a party or night out, so the prompts should get people in the group interacting with each other."
         case "vacation":
             style = "This is a trip, so the prompts should point people at places, food, signs and sights."
+        case "wedding":
+            style = "This is a wedding, so the prompts should be about the couple, the guests, the toasts, the dancing and the details. Keep them warm and respectful."
+        case "birthday":
+            style = "This is a birthday, so the prompts should celebrate the birthday person and the friends who came."
+        case "reunion":
+            style = "This is a reunion, so the prompts should get old friends or family catching up and remembering old times."
         default:
             style = "Mix prompts about the people in the group with prompts about the place."
         }

@@ -50,7 +50,11 @@ private let modeCases: [(String, String)] = [
     ("party", "party"),
     ("Travel", "vacation"),
     ("vacation", "vacation"),
+    ("wedding", "wedding"),
+    ("Birthday", "birthday"),
+    ("reunion", "reunion"),
     ("", "general"),
+    ("graduation", "general"),
 ]
 
 private func isJPEG(_ data: Data) -> Bool {
@@ -226,6 +230,9 @@ struct BuiltInQuestTests {
         let list = switch expectedList {
         case "party": BuiltInQuests.party
         case "vacation": BuiltInQuests.vacation
+        case "wedding": BuiltInQuests.wedding
+        case "birthday": BuiltInQuests.birthday
+        case "reunion": BuiltInQuests.reunion
         default: BuiltInQuests.general
         }
         let quest = try #require(BuiltInQuests.quest(for: makeGroup(mode: mode), at: start))
