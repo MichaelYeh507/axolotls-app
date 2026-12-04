@@ -30,7 +30,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		97AD968330C26C36000DB104 /* Axolotls.xctestplan */ = {isa = PBXFileReference; path = Axolotls.xctestplan; sourceTree = "<group>"; };
+		97AD968330C26C36000DB104 /* Axolotls.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = Axolotls.xctestplan; sourceTree = "<group>"; };
 		B532F8FC309A6CFF00F414D2 /* Axolotls.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Axolotls.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B532F909309A6D0200F414D2 /* AxolotlsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AxolotlsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B532F913309A6D0200F414D2 /* AxolotlsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AxolotlsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
