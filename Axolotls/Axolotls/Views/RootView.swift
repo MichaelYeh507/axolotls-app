@@ -141,8 +141,8 @@ struct RootView: View {
                                             if (!friendsViewModel.isLoadingPending && !friendsViewModel.pendingFriends.isEmpty) {
                                                 Circle()
                                                     .fill(.red)
-                                                    .frame(width: 14, height: 14)
-                                                    .offset(x: 5, y: -8)
+                                                    .frame(width: 10, height: 10)
+                                                    .offset(x: 1, y: -3)
                                             }
                                         }
                                 }
