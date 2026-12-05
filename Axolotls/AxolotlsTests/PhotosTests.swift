@@ -50,7 +50,11 @@ private let modeCases: [(String, String)] = [
     ("party", "party"),
     ("Travel", "vacation"),
     ("vacation", "vacation"),
+    ("wedding", "wedding"),
+    ("Birthday", "birthday"),
+    ("reunion", "reunion"),
     ("", "general"),
+    ("graduation", "general"),
 ]
 
 private func isJPEG(_ data: Data) -> Bool {
@@ -102,8 +106,26 @@ private final class FakeUploader: PhotoUploading {
 @MainActor
 private final class FakeQuests: QuestProviding {
     var quest: CameraQuest?
-    init(_ quest: CameraQuest?) { self.quest = quest }
+    var choices: [CameraQuest]
+    init(_ quest: CameraQuest?, choices: [CameraQuest] = []) {
+        self.quest = quest
+        self.choices = choices
+    }
     func currentQuest(for group: Group, at date: Date) async -> CameraQuest? { quest }
+    func promptChoices(for group: Group, at date: Date) async -> [CameraQuest] { choices }
+}
+
+/// A clock a test can move forward. Not main-actor isolated, so the view model's
+/// `now` closure can read it.
+private final class MovableClock: @unchecked Sendable {
+    var date: Date
+    init(_ date: Date) { self.date = date }
+}
+
+/// A prompt source that only has the current prompt, to check the default choices.
+@MainActor
+private final class OnlyCurrentQuest: QuestProviding {
+    func currentQuest(for group: Group, at date: Date) async -> CameraQuest? { nil }
 }
 
 // MARK: - GroupPhoto
@@ -221,6 +243,9 @@ struct BuiltInQuestTests {
         let list = switch expectedList {
         case "party": BuiltInQuests.party
         case "vacation": BuiltInQuests.vacation
+        case "wedding": BuiltInQuests.wedding
+        case "birthday": BuiltInQuests.birthday
+        case "reunion": BuiltInQuests.reunion
         default: BuiltInQuests.general
         }
         let quest = try #require(BuiltInQuests.quest(for: makeGroup(mode: mode), at: start))
@@ -456,12 +481,49 @@ struct CameraViewModelTests {
         #expect(viewModel.errorMessage != nil)
     }
 
+    @Test func sendAfterTheEventEndsIsRefused() async {
+        // The event ends while the photo is on the review screen.
+        let clock = MovableClock(now)
+        let uploader = FakeUploader()
+        let viewModel = CameraViewModel(group: makeGroup(revealAt: now.addingTimeInterval(60)),
+                                        photographerId: "u_michael", uploader: uploader,
+                                        quests: FakeQuests(nil), now: { clock.date })
+        viewModel.capturer = FakeCapturer(result: .success(makeImageData(width: 400, height: 300)))
+        await viewModel.capture()
+
+        clock.date = now.addingTimeInterval(120)
+        await viewModel.send()
+
+        #expect(uploader.calls.isEmpty)
+        #expect(viewModel.phase == .review)
+        #expect(viewModel.errorMessage == "This event has ended, so new photos can't be added.")
+    }
+
+    @Test func sendWithNothingToSendDoesNothing() async {
+        let uploader = FakeUploader()
+        let viewModel = makeViewModel(uploader: uploader)
+        await viewModel.send()      // still on the camera, no photo taken
+
+        #expect(uploader.calls.isEmpty)
+        #expect(viewModel.phase == .ready)
+    }
+
     @Test func libraryPhotoThatIsNotAnImageIsRejected() {
         let viewModel = makeViewModel()
         viewModel.accept(Data("not an image".utf8))
 
         #expect(viewModel.phase == .ready)
         #expect(viewModel.errorMessage != nil)
+    }
+
+    @Test func promptSourceWithoutChoicesOffersNoNewPrompt() async {
+        #expect(await OnlyCurrentQuest().promptChoices(for: makeGroup(), at: now).isEmpty)
+
+        let viewModel = CameraViewModel(group: makeGroup(), photographerId: "u_michael",
+                                        uploader: FakeUploader(), quests: OnlyCurrentQuest())
+        await viewModel.loadQuest()
+        #expect(viewModel.quest == nil)
+        #expect(!viewModel.canChangePrompt)
     }
 
     @Test func takeAnotherReturnsToTheCameraWithTheLatestPrompt() async {
@@ -478,5 +540,87 @@ struct CameraViewModelTests {
 
         #expect(viewModel.phase == .ready)
         #expect(viewModel.quest == next)
+    }
+
+    // MARK: Optional prompts (Version 2, from Sprint 5 user testing)
+
+    private var dance: CameraQuest {
+        CameraQuest(id: "q_01", prompt: "Snap the best dance move", endsAt: start, source: .group)
+    }
+    private var tartan: CameraQuest {
+        CameraQuest(id: "q_02", prompt: "Take a photo of someone in tartan", endsAt: start, source: .group)
+    }
+
+    @Test func newPromptStepsThroughTheGroupsPromptsAndKeepsTheTimeLeft() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue, choices: [dance, statue, tartan]))
+        await viewModel.loadQuest()
+        #expect(viewModel.canChangePrompt)
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == tartan.prompt)
+        #expect(viewModel.quest?.id == "q_02")
+        #expect(viewModel.quest?.endsAt == statue.endsAt)
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == dance.prompt)
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == statue.prompt)
+    }
+
+    @Test func newPromptNeedsAnotherPromptToSwitchTo() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue, choices: [statue]))
+        await viewModel.loadQuest()
+
+        #expect(!viewModel.canChangePrompt)
+        viewModel.newPrompt()
+        #expect(viewModel.quest == statue)
+    }
+
+    @Test func promptNotInTheListSwitchesToTheFirstChoice() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue, choices: [dance, tartan]))
+        await viewModel.loadQuest()
+
+        viewModel.newPrompt()
+        #expect(viewModel.quest?.prompt == dance.prompt)
+    }
+
+    @Test func swappedPromptIsSavedWithThePhoto() async throws {
+        let uploader = FakeUploader()
+        let viewModel = makeViewModel(uploader: uploader, quests: FakeQuests(statue, choices: [statue, tartan]))
+        await viewModel.loadQuest()
+        viewModel.newPrompt()
+        await viewModel.capture()
+        await viewModel.send()
+
+        let call = try #require(uploader.calls.first)
+        #expect(call.quest?.id == "q_02")
+        #expect(call.quest?.prompt == tartan.prompt)
+    }
+
+    @Test func skippedPromptIsHiddenAndNotSavedWithThePhoto() async throws {
+        let uploader = FakeUploader()
+        let viewModel = makeViewModel(uploader: uploader, quests: FakeQuests(statue, choices: [statue, tartan]))
+        await viewModel.loadQuest()
+
+        viewModel.hidePrompt()
+        #expect(viewModel.isPromptHidden)
+        #expect(viewModel.shownQuest == nil)
+        #expect(!viewModel.canChangePrompt)
+
+        await viewModel.capture()
+        await viewModel.send()
+        let call = try #require(uploader.calls.first)
+        #expect(call.quest == nil)
+    }
+
+    @Test func showPromptBringsItBack() async {
+        let viewModel = makeViewModel(quests: FakeQuests(statue))
+        await viewModel.loadQuest()
+        viewModel.hidePrompt()
+        viewModel.showPrompt()
+
+        #expect(!viewModel.isPromptHidden)
+        #expect(viewModel.shownQuest == statue)
     }
 }

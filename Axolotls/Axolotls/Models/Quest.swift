@@ -6,9 +6,11 @@
 //  ("Take a photo with the tallest person in the room").
 //
 //  Two sources:
-//    • groups/{groupId}/quests/{questId}: written for a group (Gemini prompts are
-//      Version 2, so nothing writes these yet; add one in the console to test).
-//    • BuiltInQuests: a fixed list in the app, so every group has a prompt in Version 1.
+//    • groups/{groupId}/quests/{questId}: written for a group. In Version 2, Gemini
+//      writes these when the group is created (GroupPrompts, GroupPromptService).
+//      You can also add one by hand in the console to test. If two quests overlap,
+//      the lower `order` wins, so give a hand-added one order 0 to see it over Gemini's.
+//    • BuiltInQuests: a fixed list in the app, used when a group has no quests.
 //
 
 import Foundation
@@ -84,7 +86,8 @@ struct CameraQuest: Equatable {
 
 // MARK: - Built-in prompts (Version 1)
 
-/// A fixed list of prompts so every group has one before Gemini prompts (Version 2).
+/// A fixed list of prompts for each mode (see GroupMode), used when a group has no
+/// Gemini prompts.
 ///
 /// Prompts change every `window` (2 hours), counted from when the group was created.
 /// The order is shuffled per group with a stable hash of the group's ID, so every
@@ -137,12 +140,61 @@ enum BuiltInQuests {
         "Snap a souvenir you'd actually buy",
     ]
 
-    /// Group modes are free text for now ("" until the Create Group form has a picker).
+    static let wedding = [
+        "Take a photo of the happy couple",
+        "Capture the first dance",
+        "Snap the cake before it's cut",
+        "Get a photo of your whole table",
+        "Photograph the best-dressed guest",
+        "Capture a toast mid-speech",
+        "Take a photo of the flowers",
+        "Get a group photo on the dance floor",
+        "Capture a sweet moment between two guests",
+        "Find the best table decoration",
+        "Take a photo with the couple",
+        "Capture the last dance of the night",
+    ]
+
+    static let birthday = [
+        "Take a photo of the birthday person",
+        "Capture the candles before they're blown out",
+        "Snap the cake",
+        "Get a group photo around the birthday person",
+        "Capture a present being opened",
+        "Capture everyone singing Happy Birthday",
+        "Take a photo of the decorations",
+        "Snap the birthday person mid-laugh",
+        "Get a photo with the birthday person",
+        "Capture a toast to the birthday person",
+        "Find something in the birthday person's favorite color",
+        "Take a photo of the party snacks",
+    ]
+
+    static let reunion = [
+        "Take a photo of everyone together",
+        "Recreate an old photo",
+        "Snap two people catching up",
+        "Get a photo with someone you haven't seen in years",
+        "Capture someone telling an old story",
+        "Photograph something that brings back memories",
+        "Take a photo of the friends who go back the furthest",
+        "Snap the biggest hug",
+        "Get a group photo doing an old pose",
+        "Capture the best laugh of the day",
+        "Snap the friend who traveled the farthest",
+        "Take a photo of the food",
+    ]
+
+    /// Which list a group's mode uses. Travel keeps the key "vacation" from Version 1,
+    /// so built-in quest IDs saved on older photos stay the same.
     static func modeKey(for mode: String) -> String {
-        switch mode.trimmingCharacters(in: .whitespaces).lowercased() {
-        case "party": return "party"
-        case "travel", "vacation": return "vacation"
-        default: return "general"
+        switch GroupMode(stored: mode) {
+        case .party?: return "party"
+        case .travel?: return "vacation"
+        case .wedding?: return "wedding"
+        case .birthday?: return "birthday"
+        case .reunion?: return "reunion"
+        case nil: return "general"
         }
     }
 
@@ -150,6 +202,9 @@ enum BuiltInQuests {
         switch modeKey(for: mode) {
         case "party": return party
         case "vacation": return vacation
+        case "wedding": return wedding
+        case "birthday": return birthday
+        case "reunion": return reunion
         default: return general
         }
     }
