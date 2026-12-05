@@ -27,6 +27,9 @@ camera are replaced with fakes.
 
 We were able to reach at least 90% code coverage on add Models and ViewModels. This can be verified by running ⌘U, but evidence of this is below.
 
+<img src="ViewModelCoverage.png" width="750">
+<img src="ModelCoverage.png" width="750">
+
 
 
 ## Firebase
