@@ -6,20 +6,6 @@ Photo Taker" with them.
 
 Team: Lily Beerhalter, Anabella Chyan, Stephanie Reed, Michael Yeh.
 
----
-
-## Sprint 4 · Version 1
-
-| Part | Owner | What it covers | Status |
-|---|---|---|---|
-| A · Accounts | Anabella | Sign up, sign in, settings, account CRUD, and the signed-in/signed-out state (`AppSession`) | Merged |
-| B · Groups | Steph | Home, create/edit group, group page, join codes, invite pop-up, join flow | Create/read/edit merged; join and invites in progress |
-| C · Photos | Michael | Camera, upload to Storage, photo record, prompt on the camera | `partC-Photos` |
-| D · Reveal + game | Lily | Reveal timing, revealed album, guessing game, shared models / Firebase service layer | Not started in the repo yet |
-
-The Version 1 schedule (from the Sprint 3 report) has Account Management, Group Page,
-Group Share and Camera due Nov 1, and Photo Delay/Reveal and the Guessing Game due Nov 8.
-
 ## Running the app
 
 1. Use **Xcode 26.5 or later** (the deployment target is iOS 26.5).
@@ -39,11 +25,12 @@ Press **⌘U** (Product → Test). The tests use Swift Testing (`import Testing`
 and live in `Axolotls/AxolotlsTests/`. They don't touch the network: Firebase and the
 camera are replaced with fakes.
 
-| File | Covers |
-|---|---|
-| `PhotosTests.swift` | Part C: photo record fields, quest selection and built-in prompts, which group a Home photo goes to, image resizing, and the Camera screen's flow (capture → review → send, retake, failed send and retry) |
+We were able to reach at least 90% code coverage on add Models and ViewModels. This can be verified by running ⌘U, but evidence of this is below.
 
-UI tests are optional this sprint.
+<img src="ViewModelCoverage.png" width="750">
+<img src="ModelCoverage.png" width="750">
+
+
 
 ## Firebase
 
@@ -99,74 +86,9 @@ Axolotls/
   needs in `Models/`. D can merge them later.
 - **Branches:** one branch per part (`partB-Groups`, `partC-Photos`, ...), merged into `main` with a pull request.
 
-## Part C · Photos
 
-Photos can be taken from two places:
 
-- **Group page → Take a Photo.** The photo goes to that group. The button is hidden once the event has ended.
-- **Home → shutter button.** If you're in one active group, the camera opens for it. If you're in several, you pick one first. If you're in none, an alert says to create or join a group.
-
-The Camera screen shows the group's name and its current **quest prompt**, with the time left
-on it. It uses the group's active quest from `groups/{id}/quests` if there is one. Otherwise it
-uses a built-in prompt that changes every 2 hours. The built-in prompts come in a set for each
-mode (party, travel, wedding, birthday, reunion), plus a general set for groups with no mode.
-They're shuffled per group with a stable hash,
-so everyone in a group sees the same prompt at the same time.
-
-After a shot you can **Retake** or **Send**. Sending does three things:
-
-1. Resizes the photo (2048 px on the long side, JPEG).
-2. Uploads it to Storage.
-3. Writes the `GroupPhoto` record and `photo_count + 1` in one batch. If that write fails, the uploaded image is deleted.
-
-A failed send keeps the photo on screen so you can try again.
-
-| File | What it is |
-|---|---|
-| `Views/Camera/CameraView.swift` | The Camera screen: preview, prompt, review, sent, and the library fallback |
-| `Views/Camera/HomeCaptureButton.swift`, `GroupCameraButton.swift`, `GroupPickerView.swift` | The two entry points and the group chooser |
-| `ViewModels/CameraViewModel.swift` | Screen state: ready → capturing → review → sending → sent |
-| `Services/CameraSession.swift` | AVFoundation camera (session on a background queue, flash, flip, level with the horizon) |
-| `Services/PhotoService.swift` | Upload and save; also reads photos back |
-| `Services/QuestService.swift`, `Models/Quest.swift` | Current prompt: group quests, then built-in prompts |
-| `Models/GroupPhoto.swift`, `Models/CaptureDestination.swift` | Photo record; which group a Home photo goes to |
-
-### Version 2: Photos & Prompts (Gemini prompts, modes, swiping)
-
-When someone creates a group, Gemini writes photo prompts that fit the group's name,
-description and mode. Create Group shows "Writing photo prompts…" for a few seconds,
-then closes. Each prompt runs for 2 hours, like the built-in ones:
-
-- They're saved as `groups/{groupId}/quests/q_01`, `q_02`, … with `source: "gemini"`.
-  A group gets one prompt per 2 hours of the event, up to 8, and longer events repeat the list.
-- The Camera shows the prompt for the current 2 hours. Groups without Gemini prompts
-  (older groups, or if Gemini failed) still get the built-in prompts.
-- Prompts are optional, because testers asked "what if I don't want the prompt?"
-  The camera now says **Optional** and has two buttons:
-  - **New prompt** switches to another of the group's prompts, on this phone only.
-  - **Skip** hides the prompt, and the photo is saved without one.
-- **Five modes.** Create and Edit Group pick Party, Travel, Wedding, Birthday or Reunion instead of
-  the old Travel switch, because testers didn't know what Travel mode did. Each mode has a one-line
-  description, and the form says the mode decides the prompts. Gemini's instructions and the
-  built-in prompts both follow the mode. Changing the mode later doesn't rewrite Gemini prompts
-  that are already saved.
-- **Swipe through photos.** After the reveal, tapping a photo opens it full screen. Swipe left or
-  right for the group's other photos. It shows "3 of 12" and the prompt the photo was taken for.
-
-Gemini is called through Firebase AI Logic (`import FirebaseAILogic`), so no API key ships in the app.
-The model is `gemini-3.5-flash-lite`, the same one as the Sprint 3 demo.
-
-| File | What it is |
-|---|---|
-| `Models/GroupPrompts.swift` | The rules: how many prompts, the instructions sent to Gemini, cleaning up the reply, 2-hour windows, which prompt the Camera shows |
-| `Services/GroupPromptService.swift` | Calls Gemini and saves the prompts in one Firestore batch |
-| `Views/NewGroupView.swift` | Starts it after Create (waits at most 8 seconds; slower replies finish in the background) |
-| `ViewModels/CameraViewModel.swift`, `Views/Camera/CameraView.swift` | New prompt and Skip |
-| `Models/GroupMode.swift`, `Views/GroupFormView.swift` | The five modes, their descriptions, and the picker on Create and Edit Group |
-| `Views/GroupGalleryView.swift` | Full-screen photos you can swipe through |
-| `AxolotlsTests/GroupPromptsTests.swift`, `PhotosTests.swift` | Unit tests with a fake Gemini and a fake Firestore (no network) |
-
-**One-time setup** (someone with access to the `afterglow-6099d` Firebase project):
+### Firebase Setup 
 
 1. In the [Firebase console](https://console.firebase.google.com/), open the project and go to
    **AI Services → AI Logic**. Click **Get started** and choose the **Gemini Developer API**.
@@ -184,62 +106,6 @@ The model is `gemini-3.5-flash-lite`, the same one as the Sprint 3 demo.
 3. Xcode adds the `FirebaseAILogic` and `FirebaseAppCheck` packages the first time you open the
    project. They're already in `project.pbxproj`, and they come from the same Firebase package as the others.
 
-**To see it work:** create a group. Then, in the Firebase console, open
-`groups/{groupId}/quests`, which should have `q_01`, `q_02`, …, and open the camera for that group.
-If Gemini fails, the Xcode console says "Gemini prompts for … weren't saved" with the reason,
-and the camera uses the built-in prompts.
-
-**For Part D (reveal + game):** `FirebasePhotoService().photos(inGroup:)` returns a group's
-`GroupPhoto`s, oldest first. `imageData(for:)` downloads one image (`UIImage(data:)` to show it).
-Each photo's `photographer_id` is the answer for the guessing game.
-
-**To test a group quest** instead of the built-in prompts, add a document in the Firebase console
-at `groups/{groupId}/quests/q_01` with:
-
-| Field | Type | Value |
-|---|---|---|
-| `prompt` | string | `Take a photo of a statue` |
-| `checkable` | boolean | `false` |
-| `order` | number | `1` |
-| `starts_at` | timestamp | now |
-| `ends_at` | timestamp | in an hour |
-| `source` | string | `bank` |
-
----
-
-## Sprint 3 · API & JSON playground (archived)
-
-This folder holds the app's data layer and the Sprint 3 demo. It covers the
-data our app needs, where that data lives, and working code that reads and
-writes it. Struct and field names match the "Data Streams" panels on the hi-fi
-Figma screens, with "quest" wherever a panel says "challenge".
-
-| What | Where |
-|---|---|
-| Firestore structs, one per collection (copy into the app) | `Sprint3API.playground/Sources/Models.swift` |
-| "Data stored" structs and the Firestore writes behind each button | `Sprint3API.playground/Sources/DataStored.swift` |
-| "Data accessed" structs: what each hi-fi screen reads, built from the models | `Sprint3API.playground/Sources/DataAccessed.swift` |
-| "User input" enums, one per panel | `Sprint3API.playground/Sources/UserInput.swift` |
-| Gemini API request/response structs and prompts | `Sprint3API.playground/Sources/Gemini.swift` |
-| Sample data for every collection (539 documents) | `Sprint3API.playground/Resources/seed.json` |
-| Demo pages: seed → read → Gemini quest check → Gemini quest ideas | `Sprint3API.playground/Pages/` |
-| Firestore and Storage security rules for the demo | `firebase/` |
-| Script that generates `seed.json` (edit it, run `python3 tools/make_seed.py seed.json`, copy the result into Resources) | `tools/make_seed.py` |
-
-**Rubric coverage**
-
-| Rubric item | How we cover it |
-|---|---|
-| Firebase structure established | Data structure doc (JSON of all 14 collections), page 1 seeds Firestore, console screenshots |
-| Data needs mapped to the wireframes | Anabella's data-stream panels; every struct on them exists in `Sources` with the same name |
-| External API data parsed | Pages 3–4 call the Gemini API and decode its JSON into structs in `Gemini.swift` |
-| Structs for the app's data | `Models.swift` (stored documents), `DataStored.swift`, `DataAccessed.swift`, `UserInput.swift` |
-| Internal API | Not applicable: Firebase is our backend, so there's no server of our own |
-| SwiftData | Not applicable: Firestore's built-in offline cache keeps data on the device |
-
-Playgrounds can't load the Firebase SDK, so the pages call the same REST
-endpoints the SDK uses under the hood. That's also what lets the demo show
-the raw JSON before it's decoded.
 
 ---
 
@@ -294,109 +160,11 @@ Run the pages in order:
 | **4 Gemini Quest Ideas** | Has Gemini write quests for a new travel group, then creates the group | Gemini's JSON → `QuestIdeas` → `GroupRecord`, the creator's membership, invite code and quests saved |
 | **5 Reset Demo Data** | Deletes everything pages 1–4 wrote (sample data, page 3's photo, page 4's group) | "Deleted N documents". Run it before recording so the data arrives on camera |
 
-Times in the sample data are set relative to when page 1 runs: The Axolotls' photos
-reveal 16 hours later, and its statue quest has 1 hour left. Run page 1 again
-any time to reset them.
 
-To test your own picture, replace `Resources/quest-photo.jpg` (keep the name). The
-default photo is a drawing of a blue mug, so the statue quest should fail and
-"something blue" should pass.
-
----
-
-### Recording the demo (two short clips)
-
-The TA's example is a 20-second silent clip: the code on the left, the result on
-the right. Ours follow the same format, one clip per rubric item.
-
-**Before you record**
-- Run each page once as a warm-up. The first run compiles everything and is slow.
-- Then run page 5 (Reset) off camera, so Firestore starts empty and the data appears while you record.
-- Make the Xcode font bigger (⌘+), hide the navigator (⌘0) and the inspector (⌥⌘0), and drag the debug area up so the output fills the bottom half.
-- Put Xcode on the left half of the screen and a browser with the Firebase console on the right half.
-- Record with ⌘⇧5 → Record Entire Screen. Stop with the ⏹ button in the menu bar.
-
-**Clip 1 · JSON → Firebase (about 30 seconds)**
-1. Page 1 → Run. Let the collection list and "Firestore saved 539 documents" show.
-2. In the browser: Firestore Database → Data → `users/u_anabella`, then `groups/g_axolotls`.
-3. Page 2 → Run. Scroll slowly from the raw JSON to `HomeData`, `GroupOverview` and `ArchiveData`.
-
-**Clip 2 · Gemini API → structs (about 30 seconds)**
-1. Page 3 → Run. Stop on Gemini's raw JSON, then on the decoded `QuestVerdict`.
-2. In the browser: `groups/g_axolotls/photos/p_demo` with `quest_check` open (and Storage → `p_demo.jpg`, once Storage is on).
-3. Page 4 → Run. Show the six quests and the new `groups/g_pittsburgh_demo` in the console.
-
-### Screenshots for the report
-1. Firestore **Data** tab showing the root collections: users, usernames, friend_requests, groups, group_invitations, invite_codes, quest_bank
-2. `users/u_anabella` and its `friends` subcollection
-3. `friend_requests/u_jen_u_anabella`
-4. `groups/g_axolotls` and `groups/g_axolotls/members/u_lily`
-5. `groups/g_axolotls/quests/q_03`
-6. `groups/g_axolotls/photos/p_demo` with `quest_check` expanded
-7. `groups/g_italy/game_sessions/game_1` and one document in its `guesses`
-8. `group_invitations/g_party_animals_u_anabella` and `invite_codes/123456`
-9. Storage: `groups/g_axolotls/photos/` showing `p_demo.jpg` (skip while Storage is off)
-10. Authentication → **Users** (the anonymous accounts the playground created)
-
----
-
-### Using this in the app (Sprint 4)
-1. Add Firebase with Swift Package Manager (Firebase 12.5 or later): `FirebaseAuth`, `FirebaseFirestore`, `FirebaseStorage`, `FirebaseAILogic`.
-2. Copy `Models.swift`, `DataAccessed.swift` and `UserInput.swift` into the app target; they depend on nothing else. From `Gemini.swift`, copy `QuestVerdict`, `QuestIdeas`, `QuestIdea` and `GeminiPrompts`.
-3. Read and write with the SDK. `DataStored.swift` uses the playground's REST helpers, so treat it as the spec: each of its write lists (same paths, same fields) becomes one `WriteBatch` in the app.
-   ```swift
-   var group = try snapshot.data(as: GroupRecord.self)
-   group.id = snapshot.documentID                     // the ID isn't stored as a field
-   try db.collection("groups").document(groupID).setData(from: group)
-   ```
-4. Call Gemini through Firebase AI Logic, so the API key never ships inside the app.
-   It's the same setup as the TA's example, which used the older module name
-   (`import FirebaseAI`, renamed in Firebase 12.5). Use the same prompt and the
-   same `QuestVerdict` struct as the playground:
-   ```swift
-   import FirebaseAILogic
-
-   let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
-       modelName: "gemini-3.5-flash-lite",
-       generationConfig: GenerationConfig(
-           responseMIMEType: "application/json",
-           responseSchema: .object(properties: [
-               "completed": .boolean(),
-               "confidence": .double(),
-               "reason": .string(),
-               "tags": .array(items: .string()),
-           ])
-       )
-   )
-   let response = try await model.generateContent(photo, GeminiPrompts.questCheck(quest.prompt))  // photo: UIImage
-   let verdict = try JSONDecoder().decode(QuestVerdict.self, from: Data((response.text ?? "").utf8))
-   ```
-   The response schema is why we don't need "Return ONLY the JSON" in the prompt:
-   Gemini's reply has to match the struct.
-
-**Before real users**
-- Replace the demo security rules: only group members should read a group, and photos should stay locked until `event_end_at`.
-- Gemini's free tier may use what you send to improve Google's products. Use the paid tier (it's on Blaze already for Storage) before real people's photos go through it.
 
 ### Keeping keys out of GitHub
 After filling in `Secrets.swift`, run this once so git ignores your local edits:
 ```
 git update-index --skip-worktree Sprint3API.playground/Sources/Secrets.swift
 ```
-The rubric says the playground should come "with API keys, as needed". Send your TA a
-key privately, restricted to the Generative Language API (Google Cloud console → APIs &
-Services → Credentials), or have them paste their own. Delete it after grading.
 
-### Troubleshooting
-Every error prints a hint. The common ones:
-
-| Message | Fix |
-|---|---|
-| `Fill in ... in Sources/Secrets.swift first` | Step 4 |
-| `Firebase Auth error 400: ADMIN_ONLY_OPERATION` or `OPERATION_NOT_ALLOWED` | Enable Anonymous sign-in (step 2.3) |
-| `Firestore error 404 ... database (default) does not exist` | Create the Firestore database (step 2.1) |
-| `Firestore error 403: Missing or insufficient permissions` | Publish `firebase/firestore.rules` (step 2.2) |
-| `Cloud Storage error 402/403/404` | Finish step 3, or set `storageBucket` to `""` |
-| `Gemini API error 400: API key not valid` | Check `geminiAPIKey` |
-| `Gemini API error 429` | Free-tier rate limit; wait a minute |
-| `Gemini API error 404` | The model name changed; pick a current one in AI Studio and update `geminiModel` |
