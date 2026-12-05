@@ -24,15 +24,6 @@
         "identifier" : "B532F908309A6D0200F414D2",
         "name" : "AxolotlsTests"
       }
-    },
-    {
-      "enabled" : false,
-      "parallelizable" : true,
-      "target" : {
-        "containerPath" : "container:Axolotls.xcodeproj",
-        "identifier" : "B532F912309A6D0200F414D2",
-        "name" : "AxolotlsUITests"
-      }
     }
   ],
   "version" : 1

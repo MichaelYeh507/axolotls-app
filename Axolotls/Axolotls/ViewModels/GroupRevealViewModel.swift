@@ -22,10 +22,14 @@ final class GroupRevealViewModel {
 
     private let store: RevealSeenStore
     private let now: () -> Date
+    private let sleep: (TimeInterval) async throws -> Void
 
-    init(store: RevealSeenStore? = nil, now: @escaping () -> Date = Date.init) {
+    /// `sleep` waits that many seconds; tests pass a fake so they don't really wait.
+    init(store: RevealSeenStore? = nil, now: @escaping () -> Date = Date.init,
+         sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) {
         self.store = store ?? FileRevealSeenStore()
         self.now = now
+        self.sleep = sleep
     }
 
     //shows the popup if one of these groups has ended and hasn't been revealed yet.
@@ -45,7 +49,7 @@ final class GroupRevealViewModel {
         while let next = GroupReveal.nextRevealTime(in: groups, after: now()) {
             let wait = next.timeIntervalSince(now())
             do {
-                try await Task.sleep(for: .seconds(max(wait, 0) + 0.5))
+                try await sleep(max(wait, 0) + 0.5)
             } catch {
                 return // view went away
             }
