@@ -164,5 +164,4 @@ After filling in `Secrets.swift`, run this once so git ignores your local edits:
 ```
 git update-index --skip-worktree Sprint3API.playground/Sources/Secrets.swift
 ```
-. Delete it after grading.
 
