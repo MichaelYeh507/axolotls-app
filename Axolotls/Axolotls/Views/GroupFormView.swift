@@ -12,19 +12,16 @@ struct GroupFormView: View {
     @Binding var description: String
     @Binding var mode: String
     @Binding var revealAt: Date
-    @FocusState private var isInputFocused: Bool
     
     var body: some View {
         Form {
             Section("Group Name") {
                 TextField("Name", text: $name)
-                    .focused($isInputFocused)
             }
             
             Section("Description") {
                 TextField("Description", text: $description, axis: .vertical)
                     .lineLimit(3...6)
-                    .focused($isInputFocused)
             }
             
             // Part C, Version 2: five modes instead of the Travel switch (Sprint 5 user testing).
@@ -59,10 +56,7 @@ struct GroupFormView: View {
                     displayedComponents: [.date, .hourAndMinute])
             }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .onTapGesture {
-            isInputFocused = false
-        }
+        .scrollDismissesKeyboard(.immediately)
     }
 
     /// Groups saved before modes (or with no mode) show as Party until one is picked.
