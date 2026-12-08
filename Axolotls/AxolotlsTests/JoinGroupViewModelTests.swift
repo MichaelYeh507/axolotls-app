@@ -113,6 +113,41 @@ struct JoinGroupViewModelTests {
         #expect(viewModel.errorMessage == "Already in this group")
     }
 
+    @Test func joinGroupSurfacesGroupLookupErrors() async {
+        var membershipCheckCalled = false
+        var membershipAddCalled = false
+        let viewModel = makeViewModel(
+            findGroupID: { _ in throw mockError("Group lookup failed") },
+            membershipExists: { _, _ in
+                membershipCheckCalled = true
+                return false
+            },
+            addMembership: { _ in membershipAddCalled = true }
+        )
+
+        let didJoin = await viewModel.joinGroup(joinCode: "ABC234", userId: "user-1")
+
+        #expect(!didJoin)
+        #expect(!membershipCheckCalled)
+        #expect(!membershipAddCalled)
+        #expect(!viewModel.isSaving)
+        #expect(viewModel.errorMessage == "Group lookup failed")
+    }
+
+    @Test func joinGroupClearsAnEarlierError() async {
+        var codeExists = false
+        let viewModel = makeViewModel(findGroupID: { _ in codeExists ? "group-1" : nil })
+
+        _ = await viewModel.joinGroup(joinCode: "WRONG1", userId: "user-1")
+        #expect(viewModel.errorMessage == "No group with this code was found.")
+
+        codeExists = true
+        let didJoin = await viewModel.joinGroup(joinCode: "ABC234", userId: "user-1")
+
+        #expect(didJoin)
+        #expect(viewModel.errorMessage == nil)
+    }
+
     @Test func joinGroupSurfacesMembershipLookupErrors() async {
         let viewModel = makeViewModel(
             findGroupID: { _ in "group-1" },
