@@ -24,6 +24,7 @@ struct NewGroupView: View {
             )
             .disabled(isWritingPrompts)     // the group is already saved, so edits here would be lost
             .navigationTitle("New Group")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .bottomBar) {
                     Button("Cancel") {
@@ -32,21 +33,7 @@ struct NewGroupView: View {
                     .disabled(viewModel.isSaving || isWritingPrompts)
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    Button("Create") {
-                        Task {
-                            if await viewModel.createGroup(for: session.userID) {
-                                if let group = viewModel.createdGroup {
-                                    // Waits a few seconds at most; a group without Gemini prompts uses the built-in ones.
-                                    isWritingPrompts = true
-                                    await GroupPromptService().writePromptsForNewGroup(group)
-                                    isWritingPrompts = false
-                                }
-                                dismiss()
-                            }
-                        }
-                    }
-                    .bold()
-                    .disabled(!viewModel.isValid || viewModel.isSaving || isWritingPrompts)
+                    createButton
                 }
             }
             .overlay {
@@ -59,5 +46,25 @@ struct NewGroupView: View {
         }
         // Pushed from the Groups screen, so also hide Back (and swipe-back) while waiting.
         .navigationBarBackButtonHidden(isWritingPrompts)
+    }
+
+    private var createButton: some View {
+        Button("Create", action: createGroup)
+            .bold()
+            .disabled(!viewModel.isValid || viewModel.isSaving || isWritingPrompts)
+    }
+
+    private func createGroup() {
+        Task {
+            if await viewModel.createGroup(for: session.userID) {
+                if let group = viewModel.createdGroup {
+                    // Waits a few seconds at most; a group without Gemini prompts uses the built-in ones.
+                    isWritingPrompts = true
+                    await GroupPromptService().writePromptsForNewGroup(group)
+                    isWritingPrompts = false
+                }
+                dismiss()
+            }
+        }
     }
 }

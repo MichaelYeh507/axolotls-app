@@ -151,7 +151,7 @@ struct SettingsView: View {
                     Text(
                         "Changing your email, changing your password, " +
                         "or deleting your account requires your current password."
-                    )
+                    ).foregroundStyle(.gray)
                 }
 
                 // MARK: - Account Actions
