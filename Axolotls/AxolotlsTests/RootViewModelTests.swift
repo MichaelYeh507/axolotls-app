@@ -58,19 +58,23 @@ struct RootViewModelTests {
         #expect(viewModel.errorMessage == nil)
     }
 
-    @Test func loadPendingClearsResultsAndReportsMissingGroup() async {
+    @Test func loadPendingSkipsInvitesWhoseGroupIsGone() async {
         let store = MockRootGroupsStore(
-            memberships: [makeMembership(groupId: "missing", status: "pending")]
+            memberships: [
+                makeMembership(groupId: "missing", status: "pending"),
+                makeMembership(groupId: "kept", status: "pending")
+            ],
+            groups: [makeGroup(id: "kept")]
         )
         let viewModel = RootViewModel(store: store)
         viewModel.pending = [makeGroup(id: "existing")]
 
         await viewModel.loadPending(for: "user-1")
 
-        #expect(store.groupFetchIds == ["missing"])
-        #expect(viewModel.pending.isEmpty)
+        #expect(Set(store.groupFetchIds) == Set(["missing", "kept"]))
+        #expect(viewModel.pending.compactMap(\.id) == ["kept"])
         #expect(!viewModel.isLoading)
-        #expect(viewModel.errorMessage == "The group missing could not be found.")
+        #expect(viewModel.errorMessage == nil)
     }
 
     @Test func loadPendingReportsMembershipFetchErrors() async {

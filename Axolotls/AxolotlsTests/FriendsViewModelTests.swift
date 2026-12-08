@@ -223,7 +223,7 @@ struct FriendsViewModelTests {
         #expect(viewModel.errorMessageLoading == "You must be signed in to view friends")
     }
 
-    @Test func loadFriendsReportsStoreAndMissingProfileErrors() async {
+    @Test func loadFriendsReportsStoreErrorsAndSkipsMissingProfiles() async {
         let failedStore = MockFriendsStore()
         failedStore.errorToThrow = mockError("Friends lookup failed")
         let failedViewModel = FriendsListViewModel(store: failedStore)
@@ -234,17 +234,20 @@ struct FriendsViewModelTests {
         #expect(!failedViewModel.isLoading)
         #expect(failedViewModel.errorMessageLoading == "Friends lookup failed")
 
+        // A friend who deleted their account: the rest of the list still loads.
         let missingProfileStore = MockFriendsStore()
         missingProfileStore.friendRecords = [
-            Friend(userId1: "user-1", userId2: "missing-user", status: "accepted")
+            Friend(userId1: "user-1", userId2: "missing-user", status: "accepted"),
+            Friend(userId1: "kept-user", userId2: "user-1", status: "accepted")
         ]
+        missingProfileStore.profiles = ["kept-user": makeUser(id: "kept-user", displayName: "Kept")]
         let missingProfileViewModel = FriendsListViewModel(store: missingProfileStore)
 
         await missingProfileViewModel.loadFriends(for: "user-1")
 
-        #expect(missingProfileViewModel.friends.isEmpty)
+        #expect(missingProfileViewModel.friends.map(\.id) == ["kept-user"])
         #expect(!missingProfileViewModel.isLoading)
-        #expect(missingProfileViewModel.errorMessageLoading == "The user missing-user could not be found.")
+        #expect(missingProfileViewModel.errorMessageLoading == nil)
     }
 
     @Test func removeFriendDeletesThroughStore() async {
@@ -330,7 +333,7 @@ struct FriendsViewModelTests {
         #expect(viewModel.errorMessagePending == nil)
     }
 
-    @Test func loadPendingReportsStoreAndMissingProfileErrors() async {
+    @Test func loadPendingReportsStoreErrorsAndSkipsMissingProfiles() async {
         let failedStore = MockFriendsStore()
         failedStore.errorToThrow = mockError("Request lookup failed")
         let failedViewModel = AddFriendsViewModel(store: failedStore)
@@ -341,17 +344,20 @@ struct FriendsViewModelTests {
         #expect(!failedViewModel.isLoadingPending)
         #expect(failedViewModel.errorMessagePending == "Request lookup failed")
 
+        // A request from someone who deleted their account: the other requests still load.
         let missingProfileStore = MockFriendsStore()
         missingProfileStore.pendingRecords = [
-            Friend(userId1: "missing-user", userId2: "user-1", status: "pending")
+            Friend(userId1: "missing-user", userId2: "user-1", status: "pending"),
+            Friend(userId1: "kept-user", userId2: "user-1", status: "pending")
         ]
+        missingProfileStore.profiles = ["kept-user": makeUser(id: "kept-user", displayName: "Kept")]
         let missingProfileViewModel = AddFriendsViewModel(store: missingProfileStore)
 
         await missingProfileViewModel.loadPending(for: "user-1")
 
-        #expect(missingProfileViewModel.pendingFriends.isEmpty)
+        #expect(missingProfileViewModel.pendingFriends.map(\.id) == ["kept-user"])
         #expect(!missingProfileViewModel.isLoadingPending)
-        #expect(missingProfileViewModel.errorMessagePending == "The user profile missing-user could not be found.")
+        #expect(missingProfileViewModel.errorMessagePending == nil)
     }
 
     @Test func loadKnownUsersWithoutUserClearsState() async {
@@ -414,7 +420,7 @@ struct FriendsViewModelTests {
         #expect(viewModel.errorMessageKnown == nil)
     }
 
-    @Test func loadKnownUsersReportsStoreAndMissingProfileErrors() async {
+    @Test func loadKnownUsersReportsStoreErrorsAndSkipsMissingProfiles() async {
         let failedStore = MockFriendsStore()
         failedStore.errorToThrow = mockError("Membership lookup failed")
         let failedViewModel = AddFriendsViewModel(store: failedStore)
@@ -425,20 +431,23 @@ struct FriendsViewModelTests {
         #expect(!failedViewModel.isLoadingKnown)
         #expect(failedViewModel.errorMessageKnown == "Membership lookup failed")
 
+        // A groupmate who deleted their account: the other suggestions still load.
         let missingProfileStore = MockFriendsStore()
         missingProfileStore.membershipRecords = [
             makeMembership(userId: "user-1", groupId: "group-1", status: "active")
         ]
         missingProfileStore.groupMembershipRecords["group-1"] = [
-            makeMembership(userId: "missing-user", groupId: "group-1", status: "active")
+            makeMembership(userId: "missing-user", groupId: "group-1", status: "active"),
+            makeMembership(userId: "kept-user", groupId: "group-1", status: "active")
         ]
+        missingProfileStore.profiles = ["kept-user": makeUser(id: "kept-user", displayName: "Kept")]
         let missingProfileViewModel = AddFriendsViewModel(store: missingProfileStore)
 
         await missingProfileViewModel.loadKnownUsers(for: "user-1")
 
-        #expect(missingProfileViewModel.knownUsers.isEmpty)
+        #expect(missingProfileViewModel.knownUsers.map(\.id) == ["kept-user"])
         #expect(!missingProfileViewModel.isLoadingKnown)
-        #expect(missingProfileViewModel.errorMessageKnown == "The user profile missing-user could not be found.")
+        #expect(missingProfileViewModel.errorMessageKnown == nil)
     }
 
     @Test func requestFriendValidatesRequiredIds() async {

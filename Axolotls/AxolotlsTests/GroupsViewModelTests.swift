@@ -84,17 +84,20 @@ struct GroupsViewModelTests {
         #expect(viewModel.errorMessage == "Membership lookup failed")
     }
 
-    @Test func loadGroupsReportsMissingGroupAndClearsExistingGroups() async {
-        let store = MockGroupsStore(memberships: [makeMembership(groupId: "missing-group")])
+    @Test func loadGroupsSkipsMembershipsWhoseGroupIsGone() async {
+        let store = MockGroupsStore(
+            memberships: [makeMembership(groupId: "missing-group"), makeMembership(groupId: "kept")],
+            groups: [makeGroup(id: "kept", name: "Kept")]
+        )
         let viewModel = GroupsViewModel(store: store)
         viewModel.groups = [makeGroup(id: "old-group", name: "Old")]
 
         await viewModel.loadGroups(for: "user-1")
 
-        #expect(store.groupFetchIds == ["missing-group"])
-        #expect(viewModel.groups.isEmpty)
+        #expect(Set(store.groupFetchIds) == Set(["missing-group", "kept"]))
+        #expect(viewModel.groups.map(\.id) == ["kept"])
         #expect(!viewModel.isLoading)
-        #expect(viewModel.errorMessage == "The group missing-group could not be found.")
+        #expect(viewModel.errorMessage == nil)
     }
 
     @Test func loadGroupsSurfacesGroupFetchErrors() async {
