@@ -54,7 +54,7 @@ final class SignUpViewModel: ObservableObject {
             // automatically detects the newly signed-in user.
 
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 }
