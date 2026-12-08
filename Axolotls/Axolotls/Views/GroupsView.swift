@@ -92,7 +92,8 @@ struct GroupsView: View {
             PhotosReadyPopup(
                 group: group,
                 onGuess: { pendingRevealRoute = revealViewModel.guessTapped() },
-                onRevealAlbum: { pendingRevealRoute = revealViewModel.revealAlbumTapped() }
+                onRevealAlbum: { pendingRevealRoute = revealViewModel.revealAlbumTapped() },
+                onClose: { revealViewModel.closeTapped() }
             )
             .presentationBackground(.clear)
         }
