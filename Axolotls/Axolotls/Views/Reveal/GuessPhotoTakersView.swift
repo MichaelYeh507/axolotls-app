@@ -1,5 +1,5 @@
 //
-//  GuessPhotoTakesView.swift
+//  GuessPhotoTakersView.swift
 //  Axolotls
 //
 //  Created by Lily Beerhalter on 11/6/26.

@@ -1,5 +1,5 @@
 //
-//  FriendsView.swift
+//  AddFriendsView.swift
 //  Axolotls
 //
 //  Created by Stephanie Reed on 12/2/26.

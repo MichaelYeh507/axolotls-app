@@ -65,7 +65,6 @@ final class FirestoreGroupDetailsStore: GroupDetailsStore {
 
         let curMember = try membershipDocument.data(as: Membership.self)
         try await membershipDocument.reference.delete()
-        print("SUCCESS: deleted the user")
 
         if curMember.role == "owner" {
             // Remaining memberships (active members and pending invites)

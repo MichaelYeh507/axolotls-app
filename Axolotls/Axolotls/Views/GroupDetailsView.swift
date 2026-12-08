@@ -1,5 +1,5 @@
 //
-//  GroupView.swift
+//  GroupDetailsView.swift
 //  Axolotls
 //
 //  Created by Stephanie Reed on 11/5/26.
