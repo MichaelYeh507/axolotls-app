@@ -108,6 +108,7 @@ struct GroupDetailsView: View {
                     Text("Photos")
                         .font(.title).bold()
                     GroupGalleryView(group: group, refreshID: photosRefreshID)
+                        .id(group.revealAt) // rebuilt when Edit Group moves the end, so the lock follows the new time
                 }
                 .frame(
                     maxWidth: .infinity,
@@ -166,6 +167,7 @@ struct GroupDetailsView: View {
             }
             .task(id: group.revealAt) {
                 let wait = group.revealAt.timeIntervalSinceNow
+                canPlayGame = wait <= 0 // hidden again if Edit Group moved the end later
                 if wait > 0 {
                     do {
                         try await Task.sleep(for: .seconds(wait + 0.1))

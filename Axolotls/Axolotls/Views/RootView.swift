@@ -37,7 +37,7 @@ struct RootView: View {
                         .ignoresSafeArea()
 
                         VStack(spacing: 12) {
-                            Text("Hi, \(session.profile?.displayName ?? "")!")
+                            Text(session.profile.map { "Hi, \($0.displayName)!" } ?? "Hi!")
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
                             if (!viewModel.pending.isEmpty) {

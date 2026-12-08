@@ -13,6 +13,8 @@ struct JoinGroupView: View {
     @State private var viewModel = JoinGroupViewModel()
     
     @State private var joinCode = ""
+    @State private var isJoining = false
+    @State private var errorMessage: String?    // copied from the view model, which isn't observable
     
     var isCodeComplete: Bool {
         joinCode.count == 6
@@ -40,15 +42,29 @@ struct JoinGroupView: View {
                 .frame(height: 150)
                 .scrollContentBackground(.hidden)
                 
+                // Wrong code, already a member, or a network problem.
+                if let errorMessage {
+                    AuthMessage(text: errorMessage)
+                        .padding(.horizontal)
+                }
+
                 Button("Join Group") {
                     Task {
-                        if await viewModel.joinGroup(joinCode: joinCode, userId: session.userID) { dismiss() }
+                        isJoining = true
+                        errorMessage = nil
+                        let didJoin = await viewModel.joinGroup(joinCode: joinCode, userId: session.userID)
+                        isJoining = false
+                        if didJoin {
+                            dismiss()
+                        } else {
+                            errorMessage = viewModel.errorMessage
+                        }
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.roundedRectangle)
                 .controlSize(.large)
-                .disabled(!isCodeComplete)
+                .disabled(!isCodeComplete || isJoining)
                 .foregroundStyle(.black)
                 .tint(coral)
             }
@@ -58,6 +74,9 @@ struct JoinGroupView: View {
                 maxHeight: .infinity,
                 alignment: .center
             )
+            .onChange(of: joinCode) { _, _ in
+                errorMessage = nil      // typing a new code clears the last error
+            }
         }
     }
 }
