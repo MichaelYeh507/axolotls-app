@@ -24,6 +24,7 @@ struct NewGroupView: View {
             )
             .disabled(isWritingPrompts)     // the group is already saved, so edits here would be lost
             .navigationTitle("New Group")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .bottomBar) {
                     Button("Cancel") {

@@ -28,6 +28,7 @@ struct EditGroupView: View {
                 revealAt: $viewModel.revealAt
             )
             .navigationTitle("Edit Group")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar{
                 ToolbarItem(placement: .bottomBar) {
                     Button("Cancel") {
