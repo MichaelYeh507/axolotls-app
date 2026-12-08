@@ -20,7 +20,8 @@ enum AccountError: LocalizedError {
 }
 
 /// All account CRUD against Firebase Auth + Firestore.
-/// Collections used: users/{uid}, users/{uid}/friends, usernames/{username}
+/// Collections used: users/{uid}, usernames/{username}. Deleting an account also clears
+/// the user's membership and friends documents.
 final class AccountService {
     static let shared = AccountService()
     private init() {}
@@ -184,16 +185,38 @@ final class AccountService {
 
     // MARK: - Delete
 
-    /// Removes friendships, the username claim, the profile, then the Auth user.
+    /// Leaves every group, then removes friendships and friend requests, the username claim
+    /// and the profile, then the Auth user. Photos the user took stay in their groups.
     /// (Reauth happens first so the final Auth delete won't fail after data is gone.)
     func deleteAccount(currentPassword: String) async throws {
         let user = try await reauthenticate(password: currentPassword)
         let uid = user.uid
 
+        // Groups: the same steps as Leave Group, so a group this user owned gets a new owner.
+        let membershipQuery = db.collection("membership").whereField("user_id", isEqualTo: uid)
+        let memberships = try await membershipQuery.getDocuments()
+        let groupIds = Set(memberships.documents.compactMap { $0.data()["group_id"] as? String })
+        let groupStore = FirestoreGroupDetailsStore()
+        for groupId in groupIds {
+            _ = try await groupStore.leaveGroup(groupId: groupId, userId: uid)
+        }
+        // Leave Group removes one membership per group; a second invite to the same group is left.
+        let leftoverMemberships = try await membershipQuery.getDocuments()
+
+        // Friendships and requests in either direction (the top-level "friends" collection).
+        let friendships = try await db.collection("friends")
+            .whereFilter(Filter.orFilter([
+                Filter.whereField("user_id1", isEqualTo: uid),
+                Filter.whereField("user_id2", isEqualTo: uid)
+            ]))
+            .getDocuments()
+
         let profile = try await fetchProfile(uid: uid)
-        let friends = try await users.document(uid).collection("friends").getDocuments()
+        let friends = try await users.document(uid).collection("friends").getDocuments()  // Sprint 3 layout
 
         let batch = db.batch()
+        leftoverMemberships.documents.forEach { batch.deleteDocument($0.reference) }
+        friendships.documents.forEach { batch.deleteDocument($0.reference) }
         friends.documents.forEach { batch.deleteDocument($0.reference) }
         if let username = profile?.username {
             batch.deleteDocument(usernames.document(username))
