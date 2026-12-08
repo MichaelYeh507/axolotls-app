@@ -21,16 +21,8 @@ struct JoinGroupView: View {
     }
     
     var body: some View {
-        let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
-        let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-        
         ZStack {
-            LinearGradient(
-              gradient: Gradient(colors: [darkPurple, mediumPurple]),
-              startPoint: .trailing,
-              endPoint: .bottomLeading
-            ).ignoresSafeArea()
+            ScreenBackground()
 
             VStack {
                 Text("Join Group").font(.largeTitle).bold()
@@ -66,7 +58,7 @@ struct JoinGroupView: View {
                 .controlSize(.large)
                 .disabled(!isCodeComplete || isJoining)
                 .foregroundStyle(.black)
-                .tint(coral)
+                .tint(AppTheme.coral)
             }
             .foregroundStyle(.white)
             .frame(

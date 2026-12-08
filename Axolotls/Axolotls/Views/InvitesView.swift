@@ -15,8 +15,6 @@ struct InvitesView: View {
     @State private var selectedGroup: Group?
 
     var body: some View {
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-
         VStack(spacing: 0) {
             if !isFullScreen && !pendingGroups.isEmpty {
                 HStack {
@@ -31,18 +29,13 @@ struct InvitesView: View {
                             isFullScreen: true
                         )
                         .background {
-                            LinearGradient(
-                                colors: [PhotosTheme.darkPurple, PhotosTheme.mediumPurple],
-                                startPoint: .trailing,
-                                endPoint: .bottomLeading
-                            )
-                            .ignoresSafeArea()
+                            ScreenBackground()
                         }
                         .navigationTitle("Invites")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbarColorScheme(.dark, for: .navigationBar)
                     }
-                    .foregroundStyle(coral)
+                    .foregroundStyle(AppTheme.coral)
                 }
                 .padding(.horizontal)
             }

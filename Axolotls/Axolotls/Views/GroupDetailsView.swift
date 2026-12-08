@@ -25,16 +25,8 @@ struct GroupDetailsView: View {
     }
     
     var body: some View {
-        let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
-        let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-        
         ZStack {
-            LinearGradient(
-              gradient: Gradient(colors: [darkPurple, mediumPurple]),
-              startPoint: .trailing,
-              endPoint: .bottomLeading
-            ).ignoresSafeArea()
+            ScreenBackground()
 
             NavigationStack {
                 VStack(alignment: .leading, spacing: 16) {
@@ -59,7 +51,7 @@ struct GroupDetailsView: View {
                         .buttonBorderShape(.roundedRectangle)
                         .controlSize(.large)
                         .foregroundStyle(.black)
-                        .tint(coral)
+                        .tint(AppTheme.coral)
                         
                         if (canPlayGame) {
                             Button("Play Game") {
@@ -69,7 +61,7 @@ struct GroupDetailsView: View {
                             .buttonBorderShape(.roundedRectangle)
                             .controlSize(.large)
                             .foregroundStyle(.black)
-                            .tint(coral)
+                            .tint(AppTheme.coral)
                         }
                     }
                     .frame(maxWidth: .infinity)

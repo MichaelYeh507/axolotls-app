@@ -17,16 +17,8 @@ struct GroupInviteModalView: View {
     @State private var viewModel = GroupInviteModalViewModel()
     
     var body: some View {
-        let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
-        let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-        
         ZStack {
-            LinearGradient(
-              gradient: Gradient(colors: [darkPurple, mediumPurple]),
-              startPoint: .trailing,
-              endPoint: .bottomLeading
-            ).ignoresSafeArea()
+            ScreenBackground()
             
             VStack {
                 Text("Invite Friends").font(.largeTitle).bold()
@@ -46,7 +38,7 @@ struct GroupInviteModalView: View {
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.roundedRectangle)
                     .foregroundStyle(.black)
-                    .tint(coral)
+                    .tint(AppTheme.coral)
                 
                     HStack {
                         Text("Invite from friends list").bold()
@@ -92,7 +84,7 @@ struct GroupInviteModalView: View {
                         .buttonBorderShape(.roundedRectangle)
                         .controlSize(.large)
                         .foregroundStyle(.black)
-                        .tint(coral)
+                        .tint(AppTheme.coral)
                         
                         Button("Send") {
                             Task {
@@ -103,7 +95,7 @@ struct GroupInviteModalView: View {
                         .buttonBorderShape(.roundedRectangle)
                         .controlSize(.large)
                         .foregroundStyle(.black)
-                        .tint(coral)
+                        .tint(AppTheme.coral)
                     }
                 }
             }
