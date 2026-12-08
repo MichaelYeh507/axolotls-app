@@ -38,23 +38,6 @@
 		B532F913309A6D0200F414D2 /* AxolotlsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AxolotlsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		B5361F6530C2A8D600371F3C /* Exceptions for "AxolotlsTests" folder in "Axolotls" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				AccountServicing.swift,
-			);
-			target = B532F8FB309A6CFF00F414D2 /* Axolotls */;
-		};
-		B5361F6630C2A8D600371F3C /* Exceptions for "AxolotlsTests" folder in "AxolotlsTests" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				AccountServicing.swift,
-			);
-			target = B532F908309A6D0200F414D2 /* AxolotlsTests */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B532F8FE309A6CFF00F414D2 /* Axolotls */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -63,10 +46,6 @@
 		};
 		B532F90C309A6D0200F414D2 /* AxolotlsTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				B5361F6530C2A8D600371F3C /* Exceptions for "AxolotlsTests" folder in "Axolotls" target */,
-				B5361F6630C2A8D600371F3C /* Exceptions for "AxolotlsTests" folder in "AxolotlsTests" target */,
-			);
 			path = AxolotlsTests;
 			sourceTree = "<group>";
 		};
