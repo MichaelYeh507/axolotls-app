@@ -11,6 +11,7 @@ struct PhotosReadyPopup: View {
     let group: Group
     let onGuess: () -> Void
     let onRevealAlbum: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
         ZStack {
@@ -59,6 +60,17 @@ struct PhotosReadyPopup: View {
                                startPoint: .top, endPoint: .bottom),
                 in: RoundedRectangle(cornerRadius: 28)
             )
+            .overlay(alignment: .topLeading) {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .padding(8)
+                .accessibilityLabel("Close")
+            }
             .shadow(radius: 20)
             .padding(.horizontal, 32)
         }

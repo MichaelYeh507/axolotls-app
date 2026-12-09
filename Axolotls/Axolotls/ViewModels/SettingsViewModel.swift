@@ -109,7 +109,7 @@ final class SettingsViewModel: ObservableObject {
             message = "Profile saved."
         } catch {
             print("Settings error:", error)
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
@@ -150,7 +150,7 @@ final class SettingsViewModel: ObservableObject {
         } catch {
             print("Settings error:", error)
             prefs = savedPrefs          // switches go back to what's actually saved
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
@@ -176,7 +176,7 @@ final class SettingsViewModel: ObservableObject {
             message = "Check your new inbox for a verification link to finish the change."
         } catch {
             print("Settings error:", error)
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
@@ -208,7 +208,7 @@ final class SettingsViewModel: ObservableObject {
             message = "Password updated."
         } catch {
             print("Settings error:", error)
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
@@ -229,7 +229,7 @@ final class SettingsViewModel: ObservableObject {
             didDeleteAccount = true   // the auth listener also returns the app to the signed-out screen
         } catch {
             print("Settings error:", error)
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
@@ -240,7 +240,7 @@ final class SettingsViewModel: ObservableObject {
             try service.signOut()
         } catch {
             print("Settings error:", error)
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 

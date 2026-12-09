@@ -60,8 +60,9 @@ struct GroupsView: View {
             }
         }
         .frame(maxWidth: isFullScreen ? .infinity : nil)
-        .frame(height: isFullScreen ? nil : 150)
-        .frame(maxHeight: isFullScreen ? .infinity : nil)
+        // On the home screen the list grows into whatever space the invites and buttons leave,
+        // but never shrinks below 150pt so a couple of groups always show.
+        .frame(minHeight: isFullScreen ? nil : 150, maxHeight: .infinity)
         .navigationDestination(item: $revealRoute) { route in
             revealDestination(for: route)
         }
@@ -92,7 +93,8 @@ struct GroupsView: View {
             PhotosReadyPopup(
                 group: group,
                 onGuess: { pendingRevealRoute = revealViewModel.guessTapped() },
-                onRevealAlbum: { pendingRevealRoute = revealViewModel.revealAlbumTapped() }
+                onRevealAlbum: { pendingRevealRoute = revealViewModel.revealAlbumTapped() },
+                onClose: { revealViewModel.closeTapped() }
             )
             .presentationBackground(.clear)
         }

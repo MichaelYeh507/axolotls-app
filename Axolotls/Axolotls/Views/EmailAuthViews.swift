@@ -57,7 +57,13 @@ struct EmailSignInView: View {
     }
 
     private func signIn() async {
-        isWorking = true; errorMessage = nil; infoMessage = nil
+        errorMessage = nil; infoMessage = nil
+        let trimmed = email.trimmingCharacters(in: .whitespaces)
+        if AccountService.looksLikeUsername(trimmed) {
+            errorMessage = AccountService.usernameInsteadOfEmailMessage
+            return
+        }
+        isWorking = true
         defer { isWorking = false }
         do {
             try await AccountService.shared.signIn(
@@ -66,19 +72,23 @@ struct EmailSignInView: View {
             )
             // AppSession's auth listener switches the app to signed-in.
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
     private func resetPassword() async {
         errorMessage = nil; infoMessage = nil
+        if AccountService.looksLikeUsername(email.trimmingCharacters(in: .whitespaces)) {
+            errorMessage = "Enter the email address you signed up with to reset your password."
+            return
+        }
         do {
             try await AccountService.shared.sendPasswordReset(
                 email: email.trimmingCharacters(in: .whitespaces)
             )
             infoMessage = "Password reset email sent."
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 }
@@ -152,7 +162,7 @@ struct EmailSignUpView: View {
                 displayName: displayName
             )
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 }

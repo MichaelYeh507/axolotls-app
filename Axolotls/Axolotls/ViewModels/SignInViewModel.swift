@@ -29,9 +29,15 @@ final class SignInViewModel: ObservableObject {
     // MARK: - Sign In
 
     func signIn() async {
-        isWorking = true
         errorMessage = nil
         infoMessage = nil
+
+        if AccountService.looksLikeUsername(email.trimmingCharacters(in: .whitespaces)) {
+            errorMessage = AccountService.usernameInsteadOfEmailMessage
+            return
+        }
+
+        isWorking = true
 
         defer { isWorking = false }
 
@@ -41,7 +47,7 @@ final class SignInViewModel: ObservableObject {
                 password: password
             )
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 
@@ -68,7 +74,7 @@ final class SignInViewModel: ObservableObject {
 
             infoMessage = "Password reset email sent."
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = AccountService.friendlyMessage(for: error)
         }
     }
 }

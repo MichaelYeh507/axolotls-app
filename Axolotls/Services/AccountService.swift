@@ -236,3 +236,50 @@ final class AccountService {
         return user
     }
 }
+
+// MARK: - Friendly error messages
+
+extension AccountService {
+    /// Sign in only works with an email. People often type their username instead,
+    /// which Firebase reports as "The email address is badly formatted."
+    static let usernameInsteadOfEmailMessage =
+        "Please sign in with the email address you signed up with, not your username."
+
+    /// True if this looks like a username rather than an email (no "@").
+    static func looksLikeUsername(_ text: String) -> Bool {
+        !text.isEmpty && !text.contains("@")
+    }
+
+    /// Turns Firebase's technical auth errors into something the average person understands.
+    /// Our own errors (like "That username is already taken.") pass through unchanged.
+    static func friendlyMessage(for error: Error) -> String {
+        let nsError = error as NSError
+        guard nsError.domain == AuthErrorDomain,
+              let code = AuthErrorCode(rawValue: nsError.code) else {
+            return error.localizedDescription
+        }
+
+        switch code {
+        case .invalidEmail:
+            return "That doesn't look like an email address. Check for typos, like a missing \"@\" or \".com\"."
+        case .wrongPassword, .invalidCredential, .userNotFound:
+            return "That email and password don't match. Check them and try again."
+        case .emailAlreadyInUse:
+            return "There's already an account with that email. Try signing in instead."
+        case .weakPassword:
+            return "That password is too weak. Use at least 6 characters."
+        case .userDisabled:
+            return "This account has been turned off. Contact support for help."
+        case .tooManyRequests:
+            return "Too many tries. Wait a few minutes and try again."
+        case .networkError:
+            return "Couldn't connect. Check your internet connection and try again."
+        case .requiresRecentLogin:
+            return "For your security, please sign out and sign back in, then try again."
+        case .missingEmail:
+            return "Please enter your email address."
+        default:
+            return "Something went wrong. Please try again."
+        }
+    }
+}

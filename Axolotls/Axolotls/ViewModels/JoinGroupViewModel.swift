@@ -16,17 +16,8 @@ final class JoinGroupViewModel {
     private let membershipExists: (String, String) async throws -> Bool
     private let addMembership: (Membership) throws -> Void
 
-    init() {
-        let store = FirestoreJoinGroupStore()
-        findGroupID = { joinCode in
-            try await store.findGroupID(joinCode: joinCode)
-        }
-        membershipExists = { userId, groupId in
-            try await store.membershipExists(userId: userId, groupId: groupId)
-        }
-        addMembership = { membership in
-            try store.addMembership(membership)
-        }
+    convenience init() {
+        self.init(store: FirestoreJoinGroupStore())
     }
 
     init(store: JoinGroupStore) {

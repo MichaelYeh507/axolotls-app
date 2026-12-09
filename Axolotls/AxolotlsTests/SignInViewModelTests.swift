@@ -1,4 +1,5 @@
 import XCTest
+import FirebaseAuth
 @testable import Axolotls
 
 @MainActor
@@ -58,6 +59,30 @@ final class SignInViewModelTests: XCTestCase {
         await vm.signIn()
         XCTAssertNil(vm.infoMessage)
         XCTAssertNil(vm.errorMessage)
+    }
+
+    func testSignInWithUsernameExplainsToUseEmail() async {
+        let (vm, mock) = makeSUT()
+        vm.email = "lily_b"; vm.password = "pw"
+        await vm.signIn()
+        XCTAssertEqual(vm.errorMessage, AccountService.usernameInsteadOfEmailMessage)
+        XCTAssertTrue(mock.calls.isEmpty)       // never reaches Firebase
+        XCTAssertFalse(vm.isWorking)
+    }
+
+    // MARK: - friendly error messages
+
+    func testFirebaseBadEmailErrorIsReworded() {
+        let firebaseError = NSError(domain: AuthErrorDomain, code: AuthErrorCode.invalidEmail.rawValue,
+                                    userInfo: [NSLocalizedDescriptionKey: "The email address is badly formatted."])
+        let message = AccountService.friendlyMessage(for: firebaseError)
+        XCTAssertFalse(message.contains("badly formatted"))
+        XCTAssertTrue(message.contains("email address"))
+    }
+
+    func testOurOwnErrorsPassThrough() {
+        XCTAssertEqual(AccountService.friendlyMessage(for: AccountError.usernameTaken),
+                       "That username is already taken.")
     }
 
     // MARK: - resetPassword
