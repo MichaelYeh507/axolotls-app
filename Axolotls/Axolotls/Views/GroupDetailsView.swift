@@ -28,87 +28,85 @@ struct GroupDetailsView: View {
         ZStack {
             ScreenBackground()
 
-            NavigationStack {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(group.name)
-                        .font(.largeTitle).bold()
-                    Text(group.description)
-                        .multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(group.name)
+                    .font(.largeTitle).bold()
+                Text(group.description)
+                    .multilineTextAlignment(.leading)
 
-                    if let errorMessage = viewModel.lastOpenedErrorMessage {
-                        Text("Could not update the recent group order: \(errorMessage)")
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.8))
+                if let errorMessage = viewModel.lastOpenedErrorMessage {
+                    Text("Could not update the recent group order: \(errorMessage)")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+
+                HStack {
+                    Button("Invite People") {
+                        invitePopup.toggle()
+                    }.sheet(isPresented: $invitePopup) {
+                        GroupInviteModalView(group: group, members: viewModel.members)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle)
+                    .controlSize(.large)
+                    .foregroundStyle(.black)
+                    .tint(AppTheme.coral)
 
-                    HStack {
-                        Button("Invite People") {
-                            invitePopup.toggle()
-                        }.sheet(isPresented: $invitePopup) {
-                            GroupInviteModalView(group: group, members: viewModel.members)
+                    if (canPlayGame) {
+                        Button("Play Game") {
+                            showGame = true
                         }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.roundedRectangle)
                         .controlSize(.large)
                         .foregroundStyle(.black)
                         .tint(AppTheme.coral)
-                        
-                        if (canPlayGame) {
-                            Button("Play Game") {
-                                showGame = true
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.roundedRectangle)
-                            .controlSize(.large)
-                            .foregroundStyle(.black)
-                            .tint(AppTheme.coral)
-                        } else {
-                            GroupCameraButton(group: group) { // Part C: photos taken here go to this group
-                                photosRefreshID += 1
-                            }
+                    } else {
+                        GroupCameraButton(group: group) { // Part C: photos taken here go to this group
+                            photosRefreshID += 1
                         }
                     }
-                    .frame(maxWidth: .infinity)
-
-                    Text("Members")
-                        .font(.title).bold()
-                    SwiftUI.Group {
-                        if viewModel.isLoading {
-                            ProgressView("Loading members...")
-                        } else if viewModel.errorMessage != nil {
-                            Text("Unable to load members")
-                        } else if viewModel.members.isEmpty {
-                            Text("Members added to the group will appear here.")
-                        } else {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(spacing: 12) {
-                                    ForEach(viewModel.members) { member in
-                                        Text(member.username)
-                                            .foregroundStyle(.black)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(.white.opacity(0.9))
-                                            .clipShape(Capsule())
-                                    }
-                                }
-                                .padding(.vertical, 4)
-                            }
-                            .frame(height: 50)
-                        }
-                    }
-
-                    Text("Photos")
-                        .font(.title).bold()
-                    GroupGalleryView(group: group, refreshID: photosRefreshID)
-                        .id(group.revealAt) // rebuilt when Edit Group moves the end, so the lock follows the new time
                 }
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity,
-                    alignment: .topLeading
-                )
-                .padding()
+                .frame(maxWidth: .infinity)
+
+                Text("Members")
+                    .font(.title).bold()
+                SwiftUI.Group {
+                    if viewModel.isLoading {
+                        ProgressView("Loading members...")
+                    } else if viewModel.errorMessage != nil {
+                        Text("Unable to load members")
+                    } else if viewModel.members.isEmpty {
+                        Text("Members added to the group will appear here.")
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 12) {
+                                ForEach(viewModel.members) { member in
+                                    Text(member.username)
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(.white.opacity(0.9))
+                                        .clipShape(Capsule())
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .frame(height: 50)
+                    }
+                }
+
+                Text("Photos")
+                    .font(.title).bold()
+                GroupGalleryView(group: group, refreshID: photosRefreshID)
+                    .id(group.revealAt) // rebuilt when Edit Group moves the end, so the lock follows the new time
             }
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .topLeading
+            )
+            .padding()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
