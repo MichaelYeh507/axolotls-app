@@ -69,6 +69,11 @@ final class GroupRevealViewModel {
         return .album(groupID: id)
     }
 
+    //X tapped: just close the popup without going anywhere
+    func closeTapped() {
+        _ = dismissPopup()
+    }
+
     //hides the popup (it was already marked seen when it appeared)
     private func dismissPopup() -> String? {
         guard let id = readyGroup?.id else { return nil }

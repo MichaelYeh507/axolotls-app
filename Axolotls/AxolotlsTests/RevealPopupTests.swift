@@ -59,6 +59,48 @@ struct RevealPopupTests {
         #expect(viewModel.readyGroup == nil)
     }
 
+    // MARK: - X (close) button
+
+    @Test func closeButtonHidesThePopup() {
+        let viewModel = GroupRevealViewModel(store: makeStore(), now: { now })
+        viewModel.check([endedGroup("trip")])
+        #expect(viewModel.readyGroup?.id == "trip")
+
+        viewModel.closeTapped()
+        #expect(viewModel.readyGroup == nil)
+    }
+
+    @Test func closedPopupDoesNotComeBack() {
+        let store = makeStore()
+        let viewModel = GroupRevealViewModel(store: store, now: { now })
+        viewModel.check([endedGroup("trip")])
+        viewModel.closeTapped()
+
+        viewModel.check([endedGroup("trip")])
+        #expect(viewModel.readyGroup == nil)
+
+        // nor after relaunching / logging back in
+        let relaunched = GroupRevealViewModel(store: store, now: { now })
+        relaunched.check([endedGroup("trip")])
+        #expect(relaunched.readyGroup == nil)
+    }
+
+    @Test func closingWhenNothingIsShowingDoesNothing() {
+        let viewModel = GroupRevealViewModel(store: makeStore(), now: { now })
+        viewModel.closeTapped()
+        #expect(viewModel.readyGroup == nil)
+    }
+
+    @Test func afterClosingTheNextEndedGroupCanStillShow() {
+        let viewModel = GroupRevealViewModel(store: makeStore(), now: { now })
+        let groups = [endedGroup("trip", minutesAgo: 5), endedGroup("party", minutesAgo: 60)]
+        viewModel.check(groups)
+        viewModel.closeTapped()
+
+        viewModel.check(groups)
+        #expect(viewModel.readyGroup?.id == "trip")
+    }
+
     @Test func seenGroupsAreSavedToDisk() {
         let store = makeStore()
         store.markSeen(groupID: "trip")
