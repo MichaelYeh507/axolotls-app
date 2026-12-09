@@ -25,9 +25,9 @@ struct GroupCameraButton: View {
             } label: {
                 Label("Take a Photo", systemImage: "camera.fill")
                     .font(.headline)
-                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.roundedRectangle)
             .tint(PhotosTheme.coral)
             .foregroundStyle(.black)
             .controlSize(.large)

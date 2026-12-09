@@ -70,13 +70,13 @@ struct GroupDetailsView: View {
                             .controlSize(.large)
                             .foregroundStyle(.black)
                             .tint(coral)
+                        } else {
+                            GroupCameraButton(group: group) { // Part C: photos taken here go to this group
+                                photosRefreshID += 1
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity)
-
-                    GroupCameraButton(group: group) { // Part C: photos taken here go to this group
-                        photosRefreshID += 1
-                    }
 
                     Text("Members")
                         .font(.title).bold()
