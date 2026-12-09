@@ -7,6 +7,7 @@ protocol FriendsStore {
     func memberships(forUser userId: String) async throws -> [Membership]
     func memberships(inGroup groupId: String, excluding userId: String) async throws -> [Membership]
     func userProfile(id: String) async throws -> UserProfile?
+    func fetchInviter(groupId: String, curUserId: String) async throws -> UserProfile?
     func usernameClaim(username: String) async throws -> UsernameClaim?
     func addFriend(_ friend: Friend) throws
     func updateFriendRequest(from userId: String, to recipientId: String, status: String) async throws -> Bool
@@ -14,6 +15,18 @@ protocol FriendsStore {
     func deleteFriendship(between userId: String, and friendId: String) async throws -> Bool
     func updateMembership(userId: String, groupId: String, status: String) async throws -> Bool
     func deleteMembership(userId: String, groupId: String) async throws -> Bool
+}
+
+extension FriendsStore {
+    func fetchInviter(groupId: String, curUserId: String) async throws -> UserProfile? {
+        let memberships = try await memberships(forUser: curUserId)
+        guard let inviterId = memberships.first(where: {
+            $0.groupId == groupId && $0.userId == curUserId
+        })?.invitedBy, !inviterId.isEmpty else {
+            return nil
+        }
+        return try await userProfile(id: inviterId)
+    }
 }
 
 final class FirestoreFriendsStore: FriendsStore {
@@ -70,6 +83,15 @@ final class FirestoreFriendsStore: FriendsStore {
 
         guard snapshot.exists else { return nil }
         return try snapshot.data(as: UserProfile.self)
+    }
+
+    func fetchInviter(groupId: String, curUserId: String) async throws -> UserProfile? {
+        let snapshot = try await membershipSnapshot(userId: curUserId, groupId: groupId)
+        guard let document = snapshot.documents.first else { return nil }
+
+        let membership = try document.data(as: Membership.self)
+        guard let inviterId = membership.invitedBy, !inviterId.isEmpty else { return nil }
+        return try await userProfile(id: inviterId)
     }
 
     func usernameClaim(username: String) async throws -> UsernameClaim? {

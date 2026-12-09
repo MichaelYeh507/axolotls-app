@@ -16,6 +16,7 @@ struct Membership: Codable {
     var membershipStatus: String?
     var joinedAt: Date?
     var lastOpened: Date? = nil
+    var invitedBy: String?
     
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
@@ -24,5 +25,6 @@ struct Membership: Codable {
         case membershipStatus = "membership_status"
         case joinedAt = "joined_at"
         case lastOpened = "last_opened"
+        case invitedBy = "invited_by"
     }
 }
