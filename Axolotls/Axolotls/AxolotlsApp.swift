@@ -21,7 +21,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
     #endif
     FirebaseApp.configure()
+    #if DEBUG
+    // Verbose Firebase logs while developing; Release builds keep the default level.
     FirebaseConfiguration.shared.setLoggerLevel(.debug)
+    #endif
 
     return true
   }
@@ -33,7 +36,7 @@ struct AxolotlsApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
  
     init() {
-        //FirebaseApp.configure()                       // must run before AppSession touches Auth
+        // StateObject builds AppSession lazily, after AppDelegate has run FirebaseApp.configure().
         _session = StateObject(wrappedValue: AppSession())
     }
  

@@ -1,5 +1,5 @@
 //
-//  GroupInviteModalView.swift
+//  GroupInviteModalViewModel.swift
 //  Axolotls
 //
 //  Created by Stephanie Reed on 11/7/26.

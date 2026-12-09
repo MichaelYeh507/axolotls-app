@@ -1,5 +1,9 @@
 import Foundation
-@testable import Axolotls
+
+// Test doubles for the account view-model tests. They're compiled into the app target and
+// the tests reach them through `@testable import Axolotls`. Only Debug builds, which the
+// tests use, include them.
+#if DEBUG
 
 struct TestError: LocalizedError {
     var errorDescription: String? { "boom" }
@@ -55,3 +59,5 @@ final class MockAccountService: AccountServicing {
         try record(.deleteAccount(current: currentPassword))
     }
 }
+
+#endif

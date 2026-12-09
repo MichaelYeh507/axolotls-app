@@ -43,12 +43,10 @@ final class RootViewModel {
                 .filter { $0.membershipStatus == "pending" }
                 .map(\.groupId)))
             
-            // Find groups matching these memberships
-            pending = try await pendingGroupIds.asyncMap { groupId in
-                guard let group = try await store.fetchGroup(id: groupId) else {
-                    throw RootViewModelError.missingGroup(groupId)
-                }
-                return group
+            // Find groups matching these memberships. An invite to a group that has
+            // since been deleted is skipped.
+            pending = try await pendingGroupIds.asyncCompactMap { groupId in
+                try await store.fetchGroup(id: groupId)
             }
             
             isLoading = false
@@ -56,17 +54,6 @@ final class RootViewModel {
             pending = []
             isLoading = false
             errorMessage = error.localizedDescription
-        }
-    }
-
-    private enum RootViewModelError: LocalizedError {
-        case missingGroup(String)
-    
-        var errorDescription: String? {
-            switch self {
-            case .missingGroup(let groupId):
-                return "The group \(groupId) could not be found."
-            }
         }
     }
 }

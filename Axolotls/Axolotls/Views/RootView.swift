@@ -9,17 +9,8 @@ struct RootView: View {
     @State private var memoriesToday = 0
 
     var body: some View {
-        let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
-        let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-        
         ZStack {
-            LinearGradient(
-                gradient: Gradient(colors: [darkPurple, mediumPurple]),
-                startPoint: .trailing,
-                endPoint: .bottomLeading
-            )
-            .ignoresSafeArea()
+            ScreenBackground()
 
             switch session.state {
             case .loading:
@@ -29,15 +20,10 @@ struct RootView: View {
             case .signedIn:
                 NavigationStack {
                     ZStack {
-                        LinearGradient(
-                            gradient: Gradient(colors: [darkPurple, mediumPurple]),
-                            startPoint: .trailing,
-                            endPoint: .bottomLeading
-                        )
-                        .ignoresSafeArea()
+                        ScreenBackground()
 
                         VStack(spacing: 12) {
-                            Text("Hi, \(session.profile?.displayName ?? "")!")
+                            Text(session.profile.map { "Hi, \($0.displayName)!" } ?? "Hi!")
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
                             if (!viewModel.pending.isEmpty) {
@@ -59,7 +45,7 @@ struct RootView: View {
                                     NavigationLink("See All") {
                                         GroupListScreen(kind: .current)
                                     }
-                                    .foregroundStyle(coral)
+                                    .foregroundStyle(AppTheme.coral)
                                 }
                                 .padding(.horizontal)
 
@@ -93,7 +79,7 @@ struct RootView: View {
                                         .foregroundStyle(.black)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
-                                        .background(coral, in: Capsule())
+                                        .background(AppTheme.coral, in: Capsule())
                                         .offset(x: 6, y: -10)
                                         .allowsHitTesting(false)
                                     }
@@ -108,7 +94,7 @@ struct RootView: View {
                                     .buttonBorderShape(.roundedRectangle)
                                     .controlSize(.large)
                                     .foregroundStyle(.black)
-                                    .tint(coral)
+                                    .tint(AppTheme.coral)
                                 
                                     NavigationLink("Join Group by Code") {
                                         JoinGroupView()
@@ -117,7 +103,7 @@ struct RootView: View {
                                     .buttonBorderShape(.roundedRectangle)
                                     .controlSize(.large)
                                     .foregroundStyle(.black)
-                                    .tint(coral)
+                                    .tint(AppTheme.coral)
                                 }
                             }
                             .fixedSize(horizontal: true, vertical: false)

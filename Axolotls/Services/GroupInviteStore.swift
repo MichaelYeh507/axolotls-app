@@ -24,14 +24,15 @@ final class FirestoreGroupInviteStore: GroupInviteStore {
             .filter { !memberIds.contains($0.userId1) && !memberIds.contains($0.userId2) }
             .map { $0.userId1 == userId ? $0.userId2 : $0.userId1 }))
 
-        return try await friendUserIds.asyncMap { friendUserId in
+        // A friend who has deleted their account has no profile left; leave them out.
+        return try await friendUserIds.asyncCompactMap { friendUserId -> UserProfile? in
             let snapshot = try await Firestore.app
                 .collection("users")
                 .document(friendUserId)
                 .getDocument()
 
             guard snapshot.exists else {
-                throw GroupInviteStoreError.missingUser(friendUserId)
+                return nil
             }
 
             return try snapshot.data(as: UserProfile.self)
@@ -42,16 +43,5 @@ final class FirestoreGroupInviteStore: GroupInviteStore {
         try Firestore.app
             .collection("membership")
             .addDocument(from: membership)
-    }
-}
-
-private enum GroupInviteStoreError: LocalizedError {
-    case missingUser(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .missingUser(let userId):
-            return "The user \(userId) could not be found."
-        }
     }
 }

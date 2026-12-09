@@ -22,14 +22,15 @@ final class FirestoreGroupDetailsStore: GroupDetailsStore {
             .filter { $0.membershipStatus == "active" && $0.userId != curUserId }
             .map(\.userId)))
 
-        return try await activeUserIds.asyncMap { userId in
+        // A member who has deleted their account has no profile left; leave them out.
+        return try await activeUserIds.asyncCompactMap { userId -> UserProfile? in
             let snapshot = try await Firestore.app
                 .collection("users")
                 .document(userId)
                 .getDocument()
 
             guard snapshot.exists else {
-                throw GroupDetailsStoreError.missingUser(userId)
+                return nil
             }
 
             return try snapshot.data(as: UserProfile.self)
@@ -65,7 +66,6 @@ final class FirestoreGroupDetailsStore: GroupDetailsStore {
 
         let curMember = try membershipDocument.data(as: Membership.self)
         try await membershipDocument.reference.delete()
-        print("SUCCESS: deleted the user")
 
         if curMember.role == "owner" {
             // Remaining memberships (active members and pending invites)
@@ -100,13 +100,10 @@ final class FirestoreGroupDetailsStore: GroupDetailsStore {
 }
 
 private enum GroupDetailsStoreError: LocalizedError {
-    case missingUser(String)
     case missingMembership
 
     var errorDescription: String? {
         switch self {
-        case .missingUser(let userId):
-            return "The user \(userId) could not be found."
         case .missingMembership:
             return "Your membership in this group could not be found."
         }

@@ -1,5 +1,5 @@
 //
-//  FriendsViewModel.swift
+//  AddFriendsViewModel.swift
 //  Axolotls
 //
 //  Created by Stephanie Reed on 12/2/26.
@@ -66,11 +66,9 @@ final class AddFriendsViewModel {
             
             let friendUserIds = friendData.map(\.userId1)
             
-            pendingFriends = try await friendUserIds.asyncMap { userId in
-                guard let user = try await store.userProfile(id: userId) else {
-                    throw FriendsViewModelError.missingUserProfile(userId)
-                }
-                return user
+            // A request from someone who has deleted their account is left out.
+            pendingFriends = try await friendUserIds.asyncCompactMap { userId in
+                try await store.userProfile(id: userId)
             }
             
             isLoadingPending = false
@@ -122,11 +120,9 @@ final class AddFriendsViewModel {
             })
 
             let knownUserIds = groupmateIds.subtracting(friendIds).sorted()
-            knownUsers = try await knownUserIds.asyncMap { candidateId in
-                guard let user = try await store.userProfile(id: candidateId) else {
-                    throw FriendsViewModelError.missingUserProfile(candidateId)
-                }
-                return user
+            // Groupmates who have deleted their account are left out.
+            knownUsers = try await knownUserIds.asyncCompactMap { candidateId in
+                try await store.userProfile(id: candidateId)
             }
             knownUsers.sort {
                 $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending

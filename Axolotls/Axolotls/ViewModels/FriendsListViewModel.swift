@@ -53,11 +53,9 @@ final class FriendsListViewModel {
                     }
                 }))
             
-            friends = try await friendUserIds.asyncMap { userId in
-                guard let user = try await store.userProfile(id: userId) else {
-                    throw FriendsListViewModelError.missingUser(userId)
-                }
-                return user
+            // A friend who has deleted their account has no profile left; leave them out.
+            friends = try await friendUserIds.asyncCompactMap { userId in
+                try await store.userProfile(id: userId)
             }
             
             isLoading = false
@@ -98,17 +96,6 @@ final class FriendsListViewModel {
             isSaving = false
             errorMessageSaving = error.localizedDescription
             return false
-        }
-    }
-    
-    private enum FriendsListViewModelError: LocalizedError {
-        case missingUser(String)
-    
-        var errorDescription: String? {
-            switch self {
-            case .missingUser(let userId):
-                return "The user \(userId) could not be found."
-            }
         }
     }
 }

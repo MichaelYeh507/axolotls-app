@@ -2,7 +2,7 @@
 
 *Snap a memory. Reveal it later.* Everyone in a group takes photos during an event.
 The photos stay hidden until the event ends, and then the group plays "Guess the
-Photo Taker" with them.
+Photo Taker" with them. On the phone the app is called **Afterglow**.
 
 Team: Lily Beerhalter, Anabella Chyan, Stephanie Reed, Michael Yeh.
 
@@ -21,11 +21,11 @@ still works on a laptop. On an iPhone it uses the real camera.
 
 ## Running the tests
 
-Press **⌘U** (Product → Test). The tests use Swift Testing (`import Testing`, `@Test`, `#expect`)
-and live in `Axolotls/AxolotlsTests/`. They don't touch the network: Firebase and the
-camera are replaced with fakes.
+Press **⌘U** (Product → Test). The tests live in `Axolotls/AxolotlsTests/`. Most use Swift Testing
+(`import Testing`, `@Test`, `#expect`); the account tests use XCTest. They don't touch the
+network: Firebase and the camera are replaced with fakes. The template UI tests are skipped.
 
-We were able to reach at least 90% code coverage on add Models and ViewModels. This can be verified by running ⌘U, but evidence of this is below.
+We were able to reach at least 90% code coverage on all Models and ViewModels. This can be verified by running ⌘U, but evidence of this is below.
 
 <img src="ViewModelCoverage.png" width="750">
 <img src="ModelCoverage.png" width="750">
@@ -47,17 +47,24 @@ The Sprint 3 project (`axolotls-d0d4f`) with the 539 sample documents is only us
 
 Field names in Firestore are `snake_case`. Swift properties are `camelCase`, mapped with `CodingKeys`.
 
-| Path | Model | Written by |
+| Path | Model | Part |
 |---|---|---|
 | `users/{uid}` | `UserProfile` | A |
 | `usernames/{username}` | `UsernameClaim` | A |
-| `groups/{groupId}` (`name`, `description`, `mode`, `created_at`, `reveal_at`, `photo_count`) | `Group` | B (C adds 1 to `photo_count` per photo) |
-| `membership/{autoId}` (`user_id`, `group_id`, `role`, `membership_status`, `joined_at`) | `Membership` | B |
+| `groups/{groupId}` (`name`, `description`, `mode`, `created_at`, `reveal_at`, `join_code`, `photo_count`, `active_game_session_id`) | `Group` | B (C adds 1 to `photo_count` per photo, D sets `active_game_session_id`) |
+| `membership/{autoId}` (`user_id`, `group_id`, `role`, `membership_status`, `joined_at`, `last_opened`) | `Membership` | B |
+| `friends/{autoId}` (`user_id1`, `user_id2`, `status`) | `Friend` | B |
 | `groups/{groupId}/photos/{photoId}` (`photo_asset`, `group_id`, `photographer_id`, `captured_at`, `quest_id`, `quest_prompt`) | `GroupPhoto` | C |
-| `groups/{groupId}/quests/{questId}` (`prompt`, `checkable`, `order`, `starts_at`, `ends_at`, `source`) | `Quest` | C (Gemini writes them when a group is created, Version 2) |
+| `groups/{groupId}/quests/{questId}` (`prompt`, `checkable`, `order`, `starts_at`, `ends_at`, `source`) | `Quest` | C (Gemini writes them when a group is created) |
+| `groups/{groupId}/game_sessions/{sessionId}` (`host_id`, `participant_ids`, `ready_ids`, `game_status`, `rounds`, `started_at`, ...) | `GameSession` | D |
+| `groups/{groupId}/game_sessions/{sessionId}/guesses/{round}_{userId}` | `PhotoGuess` | D |
 | Storage `groups/{groupId}/photos/{photoId}.jpg` | the image | C |
 
+Parts: **A** accounts and onboarding (Anabella), **B** groups, invites and friends (Stephanie),
+**C** camera, photos and prompts (Michael), **D** reveal, guessing game and archive (Lily).
+
 A group's photos are revealed when `reveal_at` passes. That's also when the camera stops accepting new ones.
+A group moves to the Archive 3 days after that.
 
 ## Code layout and team conventions
 
@@ -67,9 +74,10 @@ Axolotls/
 │   ├── AxolotlsApp.swift     configures Firebase, injects AppSession
 │   ├── FirestoreProvider.swift   Firestore.app (the "afterglow" database)
 │   ├── Models/               Codable structs, one per Firestore collection
+│   ├── Theme/                AppTheme: shared colors and screen backgrounds
 │   ├── ViewModels/           @Observable / ObservableObject state for screens
-│   └── Views/                SwiftUI screens (Views/Camera/ is Part C)
-├── Services/                 Firebase and device code (AccountService, PhotoService, CameraSession, ...)
+│   └── Views/                SwiftUI screens (Views/Camera/ and Views/Reveal/ hold the camera and the game)
+├── Services/                 Firebase and device code (AccountService, the *Store types, PhotoService, CameraSession, ...)
 ├── AxolotlsTests/            unit tests (Swift Testing)
 └── AxolotlsUITests/          UI tests (optional)
 ```
@@ -82,13 +90,18 @@ Axolotls/
   `FirebaseStorage` and the camera permission text (`NSCameraUsageDescription`).
 - **Who's signed in:** read `@EnvironmentObject var session: AppSession`, then `session.userID`.
 - **`Group` hides SwiftUI's `Group` view.** Write `SwiftUI.Group { ... }` when you mean the view.
-- **Shared models:** until Part D's shared layer lands, each part defines the models it
-  needs in `Models/`. D can merge them later.
-- **Branches:** one branch per part (`partB-Groups`, `partC-Photos`, ...), merged into `main` with a pull request.
+- **Colors and backgrounds** come from `Theme/AppTheme.swift` (`AppTheme.coral`, `ScreenBackground()`, ...),
+  so screens don't each define their own.
+- **Firebase goes behind a protocol.** View models take a store or service protocol (`GroupsStore`,
+  `AccountServicing`, `PhotoUploading`, ...), and the tests pass in a fake.
+- **Branches:** one branch per feature or fix, merged into `main` with a pull request that a teammate merges.
 
 
 
-### Firebase Setup 
+### Firebase setup for the Gemini prompts
+
+Gemini writes each new group's photo prompts. Without this setup the app still works: groups
+get the built-in prompts instead.
 
 1. In the [Firebase console](https://console.firebase.google.com/), open the project and go to
    **AI Services → AI Logic**. Click **Get started** and choose the **Gemini Developer API**.
@@ -108,6 +121,12 @@ Axolotls/
 
 
 ---
+
+## Sprint 3 playground (archived)
+
+`Sprint3API.playground` is the Sprint 3 API and JSON demo. It isn't part of the app: it has its own
+Firebase project (`axolotls-d0d4f`), sample data (`Resources/seed.json`, made by `tools/make_seed.py`),
+and screenshots in `docs/`. The steps below are only for running that demo.
 
 ### One-time setup (about 15 minutes)
 

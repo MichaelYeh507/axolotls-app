@@ -66,10 +66,11 @@ final class GroupsViewModel {
                 .compactMapValues { $0.compactMap(\.lastOpened).max() }
             let activeGroupIds = Array(Set(activeMemberships.map(\.groupId)))
             
-            // Find groups matching these memberships
-            let groupsWithLastOpened = try await activeGroupIds.asyncMap { groupId -> (group: Group, lastOpened: Date?) in
+            // Find groups matching these memberships. A membership whose group has been
+            // deleted is skipped, so one stale record can't hide every other group.
+            let groupsWithLastOpened = try await activeGroupIds.asyncCompactMap { groupId -> (group: Group, lastOpened: Date?)? in
                 guard let group = try await store.fetchGroup(id: groupId) else {
-                    throw GroupsViewModelError.missingGroup(groupId)
+                    return nil
                 }
 
                 return (
@@ -99,17 +100,6 @@ final class GroupsViewModel {
         }
     }
 
-    private enum GroupsViewModelError: LocalizedError {
-        case missingGroup(String)
-    
-        var errorDescription: String? {
-            switch self {
-            case .missingGroup(let groupId):
-                return "The group \(groupId) could not be found."
-            }
-        }
-    }
-    
 }
 
 extension Array {
@@ -123,6 +113,21 @@ extension Array {
             result.append(try await transform(element))
         }
         
+        return result
+    }
+
+    /// Like `asyncMap`, but leaves out elements whose transform returns nil.
+    func asyncCompactMap<T>(
+        _ transform: (Element) async throws -> T?
+    ) async throws -> [T] {
+        var result: [T] = []
+
+        for element in self {
+            if let value = try await transform(element) {
+                result.append(value)
+            }
+        }
+
         return result
     }
 }

@@ -1,5 +1,5 @@
 //
-//  FriendsView.swift
+//  AddFriendsView.swift
 //  Axolotls
 //
 //  Created by Stephanie Reed on 12/2/26.
@@ -15,17 +15,8 @@ struct AddFriendsView: View {
     @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
-        let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
-        let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-        
         ZStack {
-            LinearGradient(
-                gradient: Gradient(colors: [darkPurple, mediumPurple]),
-                startPoint: .trailing,
-                endPoint: .bottomLeading
-            )
-            .ignoresSafeArea()
+            ScreenBackground()
             
             VStack {
                 VStack(alignment: .leading, spacing: 8) {
@@ -55,7 +46,7 @@ struct AddFriendsView: View {
                             }
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(coral)
+                        .tint(AppTheme.coral)
                         .foregroundStyle(.black)
                         .disabled(
                             username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -110,7 +101,7 @@ struct AddFriendsView: View {
                                         }
                                     }
                                     .buttonStyle(.borderedProminent)
-                                    .tint(coral)
+                                    .tint(AppTheme.coral)
                                     .foregroundStyle(.black)
                                     .disabled(viewModel.isSavingAccept || viewModel.isSavingDecline)
 
@@ -164,7 +155,7 @@ struct AddFriendsView: View {
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
-                                .tint(coral)
+                                .tint(AppTheme.coral)
                                 .foregroundStyle(.black)
                                 .disabled(viewModel.isSaving)
                             }.foregroundStyle(colorScheme == .dark ? .white : .black)

@@ -1,5 +1,5 @@
 //
-//  GroupView.swift
+//  GroupDetailsView.swift
 //  Axolotls
 //
 //  Created by Stephanie Reed on 11/5/26.
@@ -25,16 +25,8 @@ struct GroupDetailsView: View {
     }
     
     var body: some View {
-        let darkPurple = Color(red: 0.2196, green: 0.1568, blue: 0.3058)
-        let mediumPurple = Color(red: 0.4117, green: 0.2941, blue: 0.5764)
-        let coral = Color(red: 0.9921, green: 0.5882, blue: 0.5098)
-        
         ZStack {
-            LinearGradient(
-              gradient: Gradient(colors: [darkPurple, mediumPurple]),
-              startPoint: .trailing,
-              endPoint: .bottomLeading
-            ).ignoresSafeArea()
+            ScreenBackground()
 
             NavigationStack {
                 VStack(alignment: .leading, spacing: 16) {
@@ -59,7 +51,7 @@ struct GroupDetailsView: View {
                         .buttonBorderShape(.roundedRectangle)
                         .controlSize(.large)
                         .foregroundStyle(.black)
-                        .tint(coral)
+                        .tint(AppTheme.coral)
                         
                         if (canPlayGame) {
                             Button("Play Game") {
@@ -69,7 +61,7 @@ struct GroupDetailsView: View {
                             .buttonBorderShape(.roundedRectangle)
                             .controlSize(.large)
                             .foregroundStyle(.black)
-                            .tint(coral)
+                            .tint(AppTheme.coral)
                         } else {
                             GroupCameraButton(group: group) { // Part C: photos taken here go to this group
                                 photosRefreshID += 1
@@ -108,6 +100,7 @@ struct GroupDetailsView: View {
                     Text("Photos")
                         .font(.title).bold()
                     GroupGalleryView(group: group, refreshID: photosRefreshID)
+                        .id(group.revealAt) // rebuilt when Edit Group moves the end, so the lock follows the new time
                 }
                 .frame(
                     maxWidth: .infinity,
@@ -166,6 +159,7 @@ struct GroupDetailsView: View {
             }
             .task(id: group.revealAt) {
                 let wait = group.revealAt.timeIntervalSinceNow
+                canPlayGame = wait <= 0 // hidden again if Edit Group moved the end later
                 if wait > 0 {
                     do {
                         try await Task.sleep(for: .seconds(wait + 0.1))
