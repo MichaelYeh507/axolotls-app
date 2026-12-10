@@ -188,8 +188,6 @@ struct GuessPhotoTakersView: View {
                         playerButton(player, round: round, isRevealed: secondsLeft == nil)
                     }
                 }
-
-                Spacer(minLength: 0)
             }
         } else {
             messageView(icon: "photo", title: "This photo is unavailable",
@@ -197,30 +195,36 @@ struct GuessPhotoTakersView: View {
         }
     }
 
+    // The whole photo, never cropped: it grows into the space the buttons leave and keeps its own
+    // shape (portrait photos stay tall). Never smaller than 320pt so it's still easy to see.
     private func photoView(_ round: GuessRound) -> some View {
-        RoundedRectangle(cornerRadius: 20)
-            .fill(.white.opacity(0.1))
-            .frame(maxWidth: .infinity)
-            .frame(height: 320)
-            .overlay {
-                if let image = viewModel.image(for: round) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                } else if viewModel.imageFailed(for: round) {
-                    VStack(spacing: 8) {
-                        Text("Couldn't load this photo")
-                        Button("Try Again") {
-                            Task { await viewModel.loadImage(for: round.photo) }
+        SwiftUI.Group {
+            if let image = viewModel.image(for: round) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+            } else {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(.white.opacity(0.1))
+                    .aspectRatio(3 / 4, contentMode: .fit)  // camera photos are 3:4 portrait
+                    .overlay {
+                        if viewModel.imageFailed(for: round) {
+                            VStack(spacing: 8) {
+                                Text("Couldn't load this photo")
+                                Button("Try Again") {
+                                    Task { await viewModel.loadImage(for: round.photo) }
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.white)
+                            }
+                        } else {
+                            ProgressView().tint(.white)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(.white)
                     }
-                } else {
-                    ProgressView().tint(.white)
-                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 20))
+        }
+        .frame(maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
     }
 
     private func playerButton(_ player: GamePlayer, round: GuessRound, isRevealed: Bool) -> some View {
