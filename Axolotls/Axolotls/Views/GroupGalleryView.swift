@@ -12,6 +12,11 @@ struct GroupGalleryView: View {
 
     @State private var viewModel: GroupGalleryViewModel
     @State private var selectedPhoto: GroupPhoto?
+    // Select mode: pick several photos and save them all at once
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<String> = []
+    @State private var isSavingSelection = false
+    @State private var saveMessage: String?
     private let revealAt: Date
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
@@ -34,6 +39,20 @@ struct GroupGalleryView: View {
             .fullScreenCover(item: $selectedPhoto) { photo in
                 GroupPhotoViewer(photos: viewModel.photos, startingAt: photo, viewModel: viewModel)
             }
+            .overlay(alignment: .bottom) {
+                if let saveMessage {
+                    Text(saveMessage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.black)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(.white, in: Capsule())
+                        .padding(.bottom, 70)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut, value: saveMessage)
     }
 
     @ViewBuilder
@@ -51,6 +70,8 @@ struct GroupGalleryView: View {
                     Label("Unlocks \(revealAt.formatted(date: .abbreviated, time: .shortened))",
                           systemImage: "lock.fill")
                         .font(.subheadline)
+                } else {
+                    selectionHeader
                 }
 
                 ScrollView {
@@ -60,13 +81,114 @@ struct GroupGalleryView: View {
                         }
                     }
                 }
+
+                if isSelecting {
+                    saveSelectedButton
+                }
             }
         }
     }
 
+    // "Select" / "Select All" / "Cancel" above the grid once the album is revealed
+    private var selectionHeader: some View {
+        HStack {
+            if isSelecting {
+                let allSelected = selectedIDs.count == viewModel.photos.compactMap(\.id).count
+                Button(allSelected ? "Deselect All" : "Select All") {
+                    selectedIDs = allSelected ? [] : Set(viewModel.photos.compactMap(\.id))
+                }
+            }
+            Spacer()
+            Button(isSelecting ? "Cancel" : "Select") {
+                isSelecting.toggle()
+                selectedIDs = []
+            }
+            .fontWeight(.semibold)
+            .disabled(isSavingSelection)
+        }
+        .font(.subheadline)
+        .tint(PhotosTheme.coral)
+    }
+
+    private var saveSelectedButton: some View {
+        Button {
+            Task { await saveSelected() }
+        } label: {
+            SwiftUI.Group {
+                if isSavingSelection {
+                    ProgressView().tint(.black)
+                } else {
+                    Label(selectedIDs.isEmpty ? "Select Photos to Save"
+                          : selectedIDs.count == 1 ? "Save 1 Photo" : "Save \(selectedIDs.count) Photos",
+                          systemImage: "arrow.down.circle.fill")
+                }
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(PhotosTheme.coral)
+        .foregroundStyle(.black)
+        .disabled(selectedIDs.isEmpty || isSavingSelection)
+    }
+
+    private func saveSelected() async {
+        // keep the grid's order rather than the order they were tapped
+        let photos = viewModel.photos.filter { selectedIDs.contains($0.id ?? "") }
+        isSavingSelection = true
+        let result = await viewModel.saveToPhotos(photos)
+        isSavingSelection = false
+        if case .saved = result {
+            isSelecting = false
+            selectedIDs = []
+        }
+        saveMessage = result.message
+        UIAccessibility.post(notification: .announcement, argument: result.message)
+        try? await Task.sleep(for: .seconds(2.5))
+        if saveMessage == result.message { saveMessage = nil }
+    }
+
+    private func toggleSelection(of photo: GroupPhoto) {
+        guard let id = photo.id else { return }
+        if selectedIDs.contains(id) { selectedIDs.remove(id) } else { selectedIDs.insert(id) }
+    }
+
     @ViewBuilder
     private func cell(for photo: GroupPhoto) -> some View {
-        if viewModel.isRevealed {
+        if viewModel.isRevealed && isSelecting {
+            let isSelected = selectedIDs.contains(photo.id ?? "")
+            Button {
+                toggleSelection(of: photo)
+            } label: {
+                thumbnail(for: photo)
+                    .overlay {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(PhotosTheme.coral, lineWidth: 3)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        SwiftUI.Group {
+                            if isSelected {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, PhotosTheme.coral)
+                            } else {
+                                Image(systemName: "circle")
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .font(.title3)
+                        .shadow(radius: 2)
+                        .padding(5)
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Photo")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityHint(isSelected ? "Double-tap to deselect" : "Double-tap to select")
+        } else if viewModel.isRevealed {
             Button {
                 selectedPhoto = photo
             } label: {
@@ -119,6 +241,8 @@ private struct GroupPhotoViewer: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var currentID: String?
+    @State private var isSaving = false
+    @State private var saveMessage: String?
 
     init(photos: [GroupPhoto], startingAt photo: GroupPhoto, viewModel: GroupGalleryViewModel) {
         self.photos = photos
@@ -150,6 +274,39 @@ private struct GroupPhotoViewer: View {
                     .accessibilityLabel("Photo \(position)")
             }
         }
+        .overlay(alignment: .topLeading) {
+            Button {
+                Task { await saveCurrentPhoto() }
+            } label: {
+                SwiftUI.Group {
+                    if isSaving {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: "arrow.down")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.black)
+                    }
+                }
+                .frame(width: 37, height: 37)
+                .background(.white, in: Circle())
+                .padding()
+            }
+            .disabled(isSaving)
+            .accessibilityLabel("Save to Photos")
+        }
+        .overlay(alignment: .bottom) {
+            if let saveMessage {
+                Text(saveMessage)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.white, in: Capsule())
+                    .padding(.bottom, 80)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut, value: saveMessage)
         .overlay(alignment: .topTrailing) {
             Button {
                 dismiss()
@@ -162,6 +319,19 @@ private struct GroupPhotoViewer: View {
             }
             .accessibilityLabel("Close")
         }
+    }
+}
+
+extension GroupPhotoViewer {
+    private func saveCurrentPhoto() async {
+        guard let photo = photos.first(where: { $0.id == currentID }) else { return }
+        isSaving = true
+        let result = await viewModel.saveToPhotos(photo)
+        isSaving = false
+        saveMessage = result.message
+        UIAccessibility.post(notification: .announcement, argument: result.message)
+        try? await Task.sleep(for: .seconds(2))
+        if saveMessage == result.message { saveMessage = nil }
     }
 }
 
