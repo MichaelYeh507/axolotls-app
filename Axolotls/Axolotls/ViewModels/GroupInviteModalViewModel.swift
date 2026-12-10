@@ -53,10 +53,15 @@ final class GroupInviteModalViewModel {
         }
     }
     
-    func inviteFriends(groupId: String?) async -> Bool {
+    func inviteFriends(groupId: String?, curUserId: String?) async -> Bool {
         guard let groupId else {
             isSaving = false
-            inviteErrorMessage = "You must select a group to view it's details"
+            inviteErrorMessage = "You must select a group to invite members"
+            return false
+        }
+        guard let curUserId else {
+            isSaving = false
+            inviteErrorMessage = "You must be logged in to invite members to a group"
             return false
         }
 
@@ -79,6 +84,7 @@ final class GroupInviteModalViewModel {
                     role: "member",
                     membershipStatus: "pending",
                     joinedAt: nil,
+                    invitedBy: curUserId,
                 )
 
                 try store.addMembership(membership)

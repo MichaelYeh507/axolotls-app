@@ -88,7 +88,12 @@ struct GroupInviteModalView: View {
                         
                         Button("Send") {
                             Task {
-                                if await viewModel.inviteFriends(groupId: group.id) { dismiss() }
+                                if await viewModel.inviteFriends(
+                                    groupId: group.id,
+                                    curUserId: session.userID
+                                ) {
+                                    dismiss()
+                                }
                             }
                         }
                         .buttonStyle(.borderedProminent)

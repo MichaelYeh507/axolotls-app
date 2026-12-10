@@ -75,6 +75,45 @@ struct FriendsViewModelTests {
         #expect(viewModel.errorMessage == "No invite for this group was found")
     }
 
+    @Test func findInviterLoadsAndStoresTheMatchingUserProfile() async {
+        let inviter = makeUser(id: "inviter-1", displayName: "Inviter")
+        let store = MockFriendsStore()
+        store.membershipRecords = [
+            Membership(userId: "current-user", groupId: "group-1", invitedBy: "inviter-1"),
+            Membership(userId: "current-user", groupId: "other-group", invitedBy: "other-user"),
+            Membership(userId: "other-user", groupId: "group-1", invitedBy: "other-user")
+        ]
+        store.profiles = [
+            "inviter-1": inviter,
+            "other-user": makeUser(id: "other-user", displayName: "Other")
+        ]
+        let viewModel = InvitesViewModel(store: store)
+
+        await viewModel.findInviter(groupId: "group-1", curUserId: "current-user")
+
+        #expect(viewModel.inviter == inviter)
+        #expect(store.membershipFetchUserIds == ["current-user"])
+        #expect(store.profileFetchIds == ["inviter-1"])
+        #expect(!viewModel.isLoading)
+        #expect(viewModel.errorMessage == nil)
+    }
+
+    @Test func findInviterReportsWhenTheUserProfileIsMissing() async {
+        let store = MockFriendsStore()
+        store.membershipRecords = [
+            Membership(userId: "current-user", groupId: "group-1", invitedBy: "missing-user")
+        ]
+        let viewModel = InvitesViewModel(store: store)
+        viewModel.inviter = makeUser(id: "old-inviter", displayName: "Old")
+
+        await viewModel.findInviter(groupId: "group-1", curUserId: "current-user")
+
+        #expect(viewModel.inviter == nil)
+        #expect(store.profileFetchIds == ["missing-user"])
+        #expect(!viewModel.isLoading)
+        #expect(viewModel.errorMessage == "The inviter's profile could not be found")
+    }
+
     @Test func declineInviteDeletesMembershipThroughStore() async {
         let store = MockFriendsStore()
         store.membershipDeleteResult = true

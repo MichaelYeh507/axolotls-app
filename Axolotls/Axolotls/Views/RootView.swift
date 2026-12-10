@@ -1,5 +1,32 @@
 import SwiftUI
 import Combine
+
+private enum HomeNavigationRoute: Hashable {
+    case newGroup
+    case createdGroupDetails(Group)
+
+    static func == (lhs: HomeNavigationRoute, rhs: HomeNavigationRoute) -> Bool {
+        switch (lhs, rhs) {
+        case (.newGroup, .newGroup):
+            true
+        case let (.createdGroupDetails(lhsGroup), .createdGroupDetails(rhsGroup)):
+            (lhsGroup.id ?? lhsGroup.joinCode) == (rhsGroup.id ?? rhsGroup.joinCode)
+        default:
+            false
+        }
+    }
+
+    func hash(into hasher: inout Hasher) {
+        switch self {
+        case .newGroup:
+            hasher.combine(0)
+        case .createdGroupDetails(let group):
+            hasher.combine(1)
+            hasher.combine(group.id ?? group.joinCode)
+        }
+    }
+}
+
 /// Switches the whole app between logged-out and logged-in.
 struct RootView: View {
     @EnvironmentObject var session: AppSession
@@ -7,6 +34,7 @@ struct RootView: View {
     @State private var friendsViewModel = AddFriendsViewModel()
     @State private var groupsRefreshID = 0
     @State private var memoriesToday = 0
+    @State private var navigationPath: [HomeNavigationRoute] = []
 
     var body: some View {
         ZStack {
@@ -18,7 +46,7 @@ struct RootView: View {
             case .signedOut:
                 SignedOutFlowView()
             case .signedIn:
-                NavigationStack {
+                NavigationStack(path: $navigationPath) {
                     ZStack {
                         ScreenBackground()
 
@@ -87,8 +115,8 @@ struct RootView: View {
                                 .accessibilityHint(memoriesToday > 0 ? "\(memoriesToday) archived groups ended on this day in past years" : "")
 
                                 HStack {
-                                    NavigationLink("Create New Group") {
-                                        NewGroupView()
+                                    NavigationLink(value: HomeNavigationRoute.newGroup) {
+                                        Text("Create New Group")
                                     }
                                     .buttonStyle(.borderedProminent)
                                     .buttonBorderShape(.roundedRectangle)
@@ -132,6 +160,16 @@ struct RootView: View {
                                             }
                                         }
                                 }
+                            }
+                        }
+                        .navigationDestination(for: HomeNavigationRoute.self) { route in
+                            switch route {
+                            case .newGroup:
+                                NewGroupView { group in
+                                    navigationPath = [.createdGroupDetails(group)]
+                                }
+                            case .createdGroupDetails(let group):
+                                GroupDetailsView(group: group)
                             }
                         }
                     }

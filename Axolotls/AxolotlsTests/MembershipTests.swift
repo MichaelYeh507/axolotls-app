@@ -56,10 +56,10 @@ struct MembershipTests {
     @Test func inviteFriendsRequiresGroup() async {
         let viewModel = GroupInviteModalViewModel()
 
-        let didInvite = await viewModel.inviteFriends(groupId: nil)
+        let didInvite = await viewModel.inviteFriends(groupId: nil, curUserId: nil)
 
         #expect(didInvite == false)
         #expect(viewModel.isSaving == false)
-        #expect(viewModel.inviteErrorMessage == "You must select a group to view it's details")
+        #expect(viewModel.inviteErrorMessage == "You must select a group to invite members")
     }
 }

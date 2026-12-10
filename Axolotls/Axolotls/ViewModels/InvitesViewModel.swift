@@ -13,7 +13,9 @@ import FirebaseFirestore
 @Observable
 final class InvitesViewModel {
     var isSaving = false
+    var isLoading = false
     var errorMessage: String?
+    var inviter: UserProfile?
 
     private let store: FriendsStore
 
@@ -57,6 +59,36 @@ final class InvitesViewModel {
         }
     }
     
+    func findInviter(groupId: String?, curUserId: String?) async {
+        guard let groupId else {
+            isLoading = false
+            inviter = nil
+            errorMessage = "You must select a group to view invite details"
+            return
+        }
+        guard let curUserId else {
+            isLoading = false
+            inviter = nil
+            errorMessage = "You must signed in to view invite details"
+            return
+        }
+
+        isLoading = true
+        inviter = nil
+        errorMessage = nil
+
+        do {
+            inviter = try await store.fetchInviter(groupId: groupId, curUserId: curUserId)
+            isLoading = false
+            if inviter == nil {
+                errorMessage = "The inviter's profile could not be found"
+            }
+        } catch {
+            isLoading = false
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func declineInvite(userId: String?, groupId: String?) async -> Bool {
         guard let userId else {
             isSaving = false

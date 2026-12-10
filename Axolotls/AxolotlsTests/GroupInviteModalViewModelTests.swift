@@ -55,11 +55,11 @@ struct GroupInviteModalViewModelTests {
         let viewModel = GroupInviteModalViewModel(store: MockGroupInviteStore())
         viewModel.isSaving = true
 
-        let didInvite = await viewModel.inviteFriends(groupId: nil)
+        let didInvite = await viewModel.inviteFriends(groupId: nil, curUserId: nil)
 
         #expect(!didInvite)
         #expect(!viewModel.isSaving)
-        #expect(viewModel.inviteErrorMessage == "You must select a group to view it's details")
+        #expect(viewModel.inviteErrorMessage == "You must select a group to invite members")
     }
 
     @Test func inviteFriendsWithNoSelectionSucceedsWithoutWriting() async {
@@ -67,7 +67,7 @@ struct GroupInviteModalViewModelTests {
         let viewModel = GroupInviteModalViewModel(store: store)
         viewModel.inviteErrorMessage = "previous error"
 
-        let didInvite = await viewModel.inviteFriends(groupId: "group-1")
+        let didInvite = await viewModel.inviteFriends(groupId: "group-1", curUserId: "current-user")
 
         #expect(didInvite)
         #expect(store.addedMemberships.isEmpty)
@@ -83,7 +83,7 @@ struct GroupInviteModalViewModelTests {
         let viewModel = GroupInviteModalViewModel(store: store)
         viewModel.friends = [(selectedOne, true), (notSelected, false), (selectedTwo, true)]
 
-        let didInvite = await viewModel.inviteFriends(groupId: "group-1")
+        let didInvite = await viewModel.inviteFriends(groupId: "group-1", curUserId: "current-user")
 
         #expect(didInvite)
         #expect(store.addedMemberships.map(\.userId) == ["friend-1", "friend-3"])
@@ -102,7 +102,7 @@ struct GroupInviteModalViewModelTests {
         let viewModel = GroupInviteModalViewModel(store: store)
         viewModel.friends = [(makeUser(id: nil), true)]
 
-        let didInvite = await viewModel.inviteFriends(groupId: "group-1")
+        let didInvite = await viewModel.inviteFriends(groupId: "group-1", curUserId: "current-user")
 
         #expect(!didInvite)
         #expect(store.addedMemberships.isEmpty)
@@ -115,7 +115,7 @@ struct GroupInviteModalViewModelTests {
         let viewModel = GroupInviteModalViewModel(store: store)
         viewModel.friends = [(makeUser(id: "friend-1"), true)]
 
-        let didInvite = await viewModel.inviteFriends(groupId: "group-1")
+        let didInvite = await viewModel.inviteFriends(groupId: "group-1", curUserId: "current-user")
 
         #expect(!didInvite)
         #expect(!viewModel.isSaving)
