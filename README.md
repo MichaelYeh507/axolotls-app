@@ -60,8 +60,6 @@ Field names in Firestore are `snake_case`. Swift properties are `camelCase`, map
 | `groups/{groupId}/game_sessions/{sessionId}/guesses/{round}_{userId}` | `PhotoGuess` | D |
 | Storage `groups/{groupId}/photos/{photoId}.jpg` | the image | C |
 
-Parts: **A** accounts and onboarding (Anabella), **B** groups, invites and friends (Stephanie),
-**C** camera, photos and prompts (Michael), **D** reveal, guessing game and archive (Lily).
 
 A group's photos are revealed when `reveal_at` passes. That's also when the camera stops accepting new ones.
 A group moves to the Archive 3 days after that.
@@ -121,63 +119,6 @@ get the built-in prompts instead.
 
 
 ---
-
-## Sprint 3 playground (archived)
-
-`Sprint3API.playground` is the Sprint 3 API and JSON demo. It isn't part of the app: it has its own
-Firebase project (`axolotls-d0d4f`), sample data (`Resources/seed.json`, made by `tools/make_seed.py`),
-and screenshots in `docs/`. The steps below are only for running that demo.
-
-### One-time setup (about 15 minutes)
-
-Our project, `axolotls-d0d4f`, already has steps 1 and 2 done: Firestore (nam5, US) with
-the demo rules published, and Anonymous sign-in on. Storage (step 3) is off. To run the
-demo, do step 4 (paste the two keys) and step 5. The steps are here for anyone setting up
-their own project.
-
-#### 1. Create the Firebase project
-1. Go to [console.firebase.google.com](https://console.firebase.google.com) → **Create a project**.
-2. Name it (for example `axolotls`). Google Analytics can stay off.
-
-#### 2. Turn on Firestore and Authentication
-1. **Build → Firestore Database → Create database.** Pick a US location and start in **production mode**.
-2. Open the **Rules** tab, replace everything with `firebase/firestore.rules`, and click **Publish**.
-3. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save.**
-   The playground signs in anonymously so the rules know a signed-in user is asking.
-
-#### 3. Storage for photos (optional for the demo, needed for the app)
-Cloud Storage now requires the **Blaze** (pay-as-you-go) plan, even though our usage
-stays inside the free allowance.
-1. Click **Upgrade** → Blaze and attach a billing account. Set a budget alert (for example $1) when asked.
-2. **Build → Storage → Get started.** Choose a US region (`us-central1`, `us-east1` or `us-west1` keep the no-cost tier).
-3. Open **Rules**, paste `firebase/storage.rules`, and **Publish**.
-
-To skip Storage for now, set `storageBucket: ""` in step 4. Page 3 will then skip the upload.
-
-#### 4. Fill in `Sources/Secrets.swift`
-| Value | Where to find it |
-|---|---|
-| `projectID` | Firebase console → ⚙️ Project settings → General → **Project ID** (already filled in: `axolotls-d0d4f`) |
-| `webAPIKey` | Same page → **Your apps** → the web app (ours is "Sprint3 playground") → SDK setup and configuration → `apiKey`. No app yet? Click **Add app** → Web (`</>`), register it without Hosting, and the key appears in its config. |
-| `storageBucket` | `""` skips uploads. With Storage on, the Storage page header shows `gs://<something>.firebasestorage.app`; use the part after `gs://` |
-| `geminiAPIKey` | [aistudio.google.com](https://aistudio.google.com) → **Get API key** → Create API key. No billing needed. |
-
-#### 5. Run it
-Use Xcode 26.0 or later, not a beta: the 26 betas had a bug compiling playgrounds that have a `Sources` folder.
-
-1. Double-click `Sprint3API.playground` to open it in Xcode. It's set to run only when you press Run, so typing your keys won't fire any API calls.
-2. Show the navigator (⌘1). The five pages are listed under the playground; `Sources` and `Resources` are below them.
-3. Open a page and press **Run** (▶︎ at the bottom of the editor, or ⇧⌘↩). Output appears in the debug area (⇧⌘Y).
-
-Run the pages in order:
-
-| Page | What it does | What you'll see |
-|---|---|---|
-| **1 Seed Firestore** | Checks all 539 sample documents against the structs, then writes them | Each collection with its struct (`users → 28 × UserProfile`, ...), then "Firestore saved 539 documents" |
-| **2 Read Firestore** | Reads the data back as Anabella (the user on the Figma screens) | Raw Firestore JSON → `GroupRecord` → the "Data accessed" struct for 18 panels: `HomeData`, `GroupOverview`, `CameraContext`, `QuestNotification`, `ArchiveData`, `GameLeaderboard`, `FriendDiscoveryData`, ... |
-| **3 Gemini Quest Check** | Sends `quest-photo.jpg` and the current quest to Gemini, saves the verdict on a new photo | `CameraContext` → raw Gemini JSON → `QuestVerdict` → Storage upload → `GroupPhoto` |
-| **4 Gemini Quest Ideas** | Has Gemini write quests for a new travel group, then creates the group | Gemini's JSON → `QuestIdeas` → `GroupRecord`, the creator's membership, invite code and quests saved |
-| **5 Reset Demo Data** | Deletes everything pages 1–4 wrote (sample data, page 3's photo, page 4's group) | "Deleted N documents". Run it before recording so the data arrives on camera |
 
 
 
